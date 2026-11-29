@@ -33,13 +33,11 @@ public class UpdateNetworkGameObject : BaseNetworkSendPacket {
     private static float lastUpdatedPlayer; //OMEGA jank but no ref types in this version of C#
     private float maxTimeBeforeResyncPlayer;
 
-    private int skipAmount;
-
     public override int RequiredBytesToUse { get; protected set; } = 20;
 
     public override bool IsCompatible(SetValuesInPacketParams pP) {
         if (pP.Packet.Length >= RequiredBytesToUse) {
-            itemId = (uint)ConvertToByteArray.ConvertBytesToValue(typeof(uint), pP.Packet, out skipAmount);
+            itemId = (uint)ConvertToByteArray.ConvertBytesToValue(typeof(uint), pP.Packet, out _);
             return SaveablePrefabManager.NetworkIdsPrefabs.ContainsKey(itemId);
         }
         return false;
@@ -54,6 +52,9 @@ public class UpdateNetworkGameObject : BaseNetworkSendPacket {
     }
 
     public override void SetValuesInPacket(SetValuesInPacketParams pP) {
+        //Since the value in the factory would have to be double created we assume skip amount passed and was set to true four for
+        int skipAmount = sizeof(uint);
+
         //Item ID is already gonna be called by now cuz of skip ID
         gameObjectPosX = (float)ConvertToByteArray.ConvertBytesToValue(typeof(float), pP.Packet.Skip(skipAmount).ToArray(), out int bytesUsedX);
         gameObjectPosY = (float)ConvertToByteArray.ConvertBytesToValue(typeof(float), pP.Packet.Skip(skipAmount + bytesUsedX).ToArray(), out int bytesUsedY);
@@ -79,11 +80,10 @@ public class UpdateNetworkGameObject : BaseNetworkSendPacket {
     public override void ExecuteSentBytes() {
 
         if (SaveablePrefabManager.NetworkIdsPrefabs.TryGetValue(itemId, out GameObject gO)) {
-
             if (itemId != playerID) {
                 gO.transform.position = new Vector3(gameObjectPosX, gameObjectPosY, gO.transform.position.z);
-                gO.transform.rotation = Quaternion.Euler(gO.transform.rotation.x, 
-                                                            gO.transform.rotation.y,
+                gO.transform.rotation = Quaternion.Euler(gO.transform.rotation.eulerAngles.x, 
+                                                            gO.transform.rotation.eulerAngles.y,
                                                             gameObjectRotation);
 
 
@@ -95,8 +95,8 @@ public class UpdateNetworkGameObject : BaseNetworkSendPacket {
                 if (Time.time - lastUpdatedPlayer > maxTimeBeforeResyncPlayer) {
                     lastUpdatedPlayer = Time.time;
                     gO.transform.position = new Vector3(gameObjectPosX, gameObjectPosY, gO.transform.position.z);
-                    gO.transform.rotation = Quaternion.Euler(gO.transform.rotation.x,
-                                                                gO.transform.rotation.y,
+                    gO.transform.rotation = Quaternion.Euler(gO.transform.rotation.eulerAngles.x,
+                                                                gO.transform.rotation.eulerAngles.y,
                                                                 gameObjectRotation);
                 }
             }

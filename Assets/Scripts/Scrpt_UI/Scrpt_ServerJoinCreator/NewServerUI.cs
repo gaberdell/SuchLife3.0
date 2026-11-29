@@ -114,7 +114,7 @@ public class NewServerUI : MonoBehaviour
 
     public static void DeleteSlot(ServerSlotUI slot) {
         ServerSlotUIs.Remove(slot);
-        slot.transform.parent = null;
+        slot.transform.SetParent(null);
 
         recalcPositions();
     }

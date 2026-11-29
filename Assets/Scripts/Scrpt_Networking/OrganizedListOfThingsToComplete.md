@@ -12,28 +12,29 @@
 Check and fix all Bugs on my branch
 
 * Check if player can join server :white_check_mark:
-  * Check if player can see player addition
-  * Check if player can see player prefab addition
+  * Check if player can see player addition :white_check_mark:
+  * Check if player can see player prefab addition :white_check_mark:
 * Check if players can move in parallel
 
   * Check if prefab is moved over in update
   * Double check that player doesn't accidentally send UUID as update
 * Check if players moving causes that player to move or only one another
-* Check rejoin functionality
+* Check rejoin functionality :white_check_mark:
 * Check deletion functionality
 
   * Create something that potentially gets deleted as nothing currently does so otherwise won't get tested
 
-
+* Fix player make multiple server same name bug
+* Why no white text above other player head?
 
 Merge in all branches
 
 (When merging switch to other branch then merge in main thru there to resolve merge conflicts locally)
 
-* Merge in Kayla-ArtUI
-* Merge in mac\_documentation
-* Merge in cole-multiFixes branch
-* Merge in lucas-changes
+* Merge in Kayla-ArtUI :white_check_mark:
+* Merge in mac\_documentation :white_check_mark:
+* Merge in cole-multiFixes branch :white_check_mark:
+* Merge in lucas-changes :white_check_mark:
 * Double check no other branches need to be merged in
 
 
