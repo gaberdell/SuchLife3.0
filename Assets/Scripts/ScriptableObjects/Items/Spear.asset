@@ -12,10 +12,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4660881ff4675de4aac68352e42ce8ad, type: 3}
   m_Name: Spear
   m_EditorClassIdentifier: ItemAssem::Weapon
-  itemName: Sword
+  itemName: Spear
   useFlag: 4
-  icon: {fileID: 5607166978469913552, guid: 7f222eac214041b43b97f06df0b91404, type: 3}
+  icon: {fileID: 183419575316655534, guid: 4546326af61e60d4d848d59172e83fdd, type: 3}
+  heldInHand: {fileID: 6108012597462862368, guid: be8ab55728d030548a4f83d00df2fb58, type: 3}
   tileThisPlaces: {fileID: 0}
+  maxStack: 99
   information: []
   DamageMult: 1.3
   AnimationType: 2

@@ -96,7 +96,16 @@ public class PlayerInfo : MonoBehaviour
         //when held item is changed, change the renderer accordingly
         if (heldRenderers[h] != null)
         {
-            heldRenderers[h].sprite = newItem != null ? newItem.icon : null;
+            //first check if item has a heldInHand sprite; if not then use the icon.
+            if (newItem != null && newItem.heldInHand != null)
+            {
+                heldRenderers[h].sprite = newItem.heldInHand;
+            }
+            else if (newItem != null)
+            {
+                heldRenderers[h].sprite = newItem.icon;
+            }
+            //heldRenderers[h].sprite = newItem != null ? newItem.icon : null;
         }
     }
  

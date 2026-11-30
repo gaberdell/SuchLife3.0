@@ -69,10 +69,10 @@ public class Mob : MonoBehaviour
         bool isNotNull = attacker != null;
         bool isPlayer = isNotNull && attacker.CompareTag("Player");
 
-        Debug.Log($"[Fox] OnDamageTaken: damage={damageAmount}, attacker!=null={isNotNull}, attackerName={(attacker?.name ?? "NULL")}, CompareTag(Player)={isPlayer}");
+        //Debug.Log($"[Fox] OnDamageTaken: damage={damageAmount}, attacker!=null={isNotNull}, attackerName={(attacker?.name ?? "NULL")}, CompareTag(Player)={isPlayer}");
         if (attacker != null && attacker.CompareTag("Player"))
         {
-            Debug.Log($"[Fox] OnDamageTaken called! Damage: {damageAmount}, Attacker: {attacker?.name}");
+            //Debug.Log($"[Fox] OnDamageTaken called! Damage: {damageAmount}, Attacker: {attacker?.name}");
             //stop random movement and start chasing player
             CancelInvoke(nameof(randomTargetPos));
             target = attacker.transform;
@@ -94,7 +94,6 @@ public class Mob : MonoBehaviour
         pos.x = Random.Range(-1, 2);
         pos.y = Random.Range(-1, 2);
         pos.z = 0f;
-        Debug.Log(pos);
         pathController.setTarget(pos + this.transform.position);
         pathController.setActive(true);
         //target.position = pos;

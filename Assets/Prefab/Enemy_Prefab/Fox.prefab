@@ -1091,12 +1091,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Atype: 1
-  aggroDistance: 0
   enemyCollider: {fileID: 1380031502883434819}
+  aggroCollider: {fileID: 0}
   damage: 10
   animator: {fileID: 4277385478655517277}
   particles: {fileID: 0}
-  speed: 0.02
+  speed: 0.05
 --- !u!58 &1380031502883434819
 CircleCollider2D:
   m_ObjectHideFlags: 0
@@ -1147,7 +1147,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   maxHealth: 100
   currentHealth: 100
-  showHealthText: 1
   onDeath:
     m_PersistentCalls:
       m_Calls: []

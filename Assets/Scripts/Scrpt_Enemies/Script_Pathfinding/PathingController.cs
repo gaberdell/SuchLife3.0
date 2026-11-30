@@ -174,7 +174,10 @@ public class PathingController
         target = t;
         //check if target is outside of bounds
         //make sure walking animation is playing
-        if (animator) animator.SetBool("Walk", true);
+
+        if (animator) animator.SetBool("Walk", true); 
+
+
         //assign startcell and endcell
         findPath();
         //Debug.Log("setting new target");
@@ -196,8 +199,20 @@ public class PathingController
     {
         startX = (int) controlled.transform.position.x;
         startY = (int) controlled.transform.position.y;
+        
+
         startCell = pgrid.getCellFromWorld(startX, startY);
         endCell = pgrid.getCellFromWorld((int)target.x, (int)target.y);
+        //if target is off path then pathgrid needs to be regenerated.
+        if(endCell == null)
+        {
+            Debug.Log("REGENERATING PATH GRID");
+            pathBounds = new BoundsInt(startX - gridSize / 2, startY - gridSize / 2, 0, gridSize, gridSize, 1);
+            pgrid = new PathGrid(gridSize, gridSize, pathBounds.min.x, pathBounds.min.y);
+            createPathGrid();
+            startCell = pgrid.getCellFromWorld(startX, startY);
+            endCell = pgrid.getCellFromWorld((int)target.x, (int)target.y);
+        }
     }
 
     //called after grid is created; give every pathcell its neighbor

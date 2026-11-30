@@ -132,6 +132,8 @@ public class PathGrid
 
     public PathCell getCellFromWorld(int x, int y)
     {
+        //return null if tile is out of bounds
+        if ((y - worldY) > width-1 || (x - worldX) > height-1 || (y - worldY) < 0 || (x - worldX) < 0) return null;
         return grid[y-worldY][x-worldX];
     }
 

@@ -14,8 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: ItemAssem::Weapon
   itemName: Sword
   useFlag: 4
-  icon: {fileID: 7349563376270216815, guid: 6638252ccebcb47ad9b1a23c5a5a3e55, type: 3}
+  icon: {fileID: 6435752256614953928, guid: 6eedc7a6f8c556745a062a53aab00a59, type: 3}
+  heldInHand: {fileID: 712035800519618848, guid: c988d249140b0fe4dab4ff7647844293, type: 3}
   tileThisPlaces: {fileID: 0}
+  maxStack: 99
   information: []
   DamageMult: 1.5
   AnimationType: 1

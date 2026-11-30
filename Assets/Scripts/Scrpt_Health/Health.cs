@@ -105,7 +105,6 @@ public class Health : MonoBehaviour
 
     private void Die()
     {
-        Debug.Log($"Health.Die() called on {gameObject.name}");
         onDeath?.Invoke();
 
         // Destroy with delay instead of instantly

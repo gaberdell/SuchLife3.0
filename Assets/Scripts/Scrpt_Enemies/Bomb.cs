@@ -99,7 +99,6 @@ public class Bomb : Mob
         Health mobHealth = GetComponent<Health>();
         if (mobHealth != null)
         {
-            Debug.Log($"[Bomb] Invoking onDeath on {gameObject.name}");
             mobHealth.onDeath?.Invoke();
 
             OnDeath();

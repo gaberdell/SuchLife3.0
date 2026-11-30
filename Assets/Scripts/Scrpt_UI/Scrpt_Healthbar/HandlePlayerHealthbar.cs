@@ -34,7 +34,6 @@ public class HandlePlayerHealthbar : MonoBehaviour
 
         //get fraction of health left
         float healthPercentRemaining = (float)playerHealth.currentHealth / (float)playerHealth.maxHealth;
-        Debug.Log($"player health percent remaining: {healthPercentRemaining}");
 
         //adjust healthbar mask appropriately
         //mask mask buffer right goes between 8 (full health) and 420 (no health)
