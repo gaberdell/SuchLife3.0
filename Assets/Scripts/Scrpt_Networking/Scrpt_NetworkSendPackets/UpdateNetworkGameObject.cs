@@ -52,16 +52,17 @@ public class UpdateNetworkGameObject : BaseNetworkSendPacket {
     }
 
     public override void SetValuesInPacket(SetValuesInPacketParams pP) {
-        //Since the value in the factory would have to be double created we assume skip amount passed and was set to true four for
-        int skipAmount = sizeof(uint);
 
         //Item ID is already gonna be called by now cuz of skip ID
+        //TODO : maybe find some way of optimizing this so we dont have to use double skip amount is just such a feel bad
+        itemId = (uint)ConvertToByteArray.ConvertBytesToValue(typeof(uint), pP.Packet, out int skipAmount);
         gameObjectPosX = (float)ConvertToByteArray.ConvertBytesToValue(typeof(float), pP.Packet.Skip(skipAmount).ToArray(), out int bytesUsedX);
         gameObjectPosY = (float)ConvertToByteArray.ConvertBytesToValue(typeof(float), pP.Packet.Skip(skipAmount + bytesUsedX).ToArray(), out int bytesUsedY);
         gameObjectRotation = (float)ConvertToByteArray.ConvertBytesToValue(typeof(float), pP.Packet.Skip(skipAmount + bytesUsedX + bytesUsedY).ToArray(), out int rotBytesUsed);
 
         specificBytes = pP.Packet.Skip(skipAmount + bytesUsedX + bytesUsedY + rotBytesUsed).ToArray();
 
+        saveLoad = pP.SaveLoad;
         gameObjectToSend = SaveablePrefabManager.NetworkIdsPrefabs[itemId];
         goPrefabSaveInfo = SaveablePrefabManager.NetworkIdsSaveInfoCache[itemId];
         BytesUsed = skipAmount + bytesUsedX + bytesUsedY + rotBytesUsed + pP.SaveLoad.GetAmountOfBytesUsedInPrefab(goPrefabSaveInfo.PrefabId,specificBytes); //Disregared extra bytes till better solution found to process them
@@ -78,15 +79,21 @@ public class UpdateNetworkGameObject : BaseNetworkSendPacket {
     }
 
     public override void ExecuteSentBytes() {
+        //foreach(var val in SaveablePrefabManager.NetworkIdsPrefabs) {
+        //    Debug.Log($"{val.Key} : {val.Value}");
+        //}
+
 
         if (SaveablePrefabManager.NetworkIdsPrefabs.TryGetValue(itemId, out GameObject gO)) {
+            
             if (itemId != playerID) {
+                Debug.Log($"{itemId}, {gO.name} : {gameObjectPosX}, {gameObjectPosY}");
                 gO.transform.position = new Vector3(gameObjectPosX, gameObjectPosY, gO.transform.position.z);
                 gO.transform.rotation = Quaternion.Euler(gO.transform.rotation.eulerAngles.x, 
                                                             gO.transform.rotation.eulerAngles.y,
                                                             gameObjectRotation);
 
-
+                Debug.Log($"Chickentendies {gameObjectToSend}, {goPrefabSaveInfo.PrefabId}");
                 saveLoad.SetAllBytesInAPrefabSafe(gameObjectToSend, goPrefabSaveInfo.PrefabId, 
                                                        specificBytes, out int _, true);
             }

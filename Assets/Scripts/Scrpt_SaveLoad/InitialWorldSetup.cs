@@ -8,7 +8,12 @@ public class InitialWorldSetup : MonoBehaviour
     [SerializeField]
     GameObject localPlayerEffects;
 
-    GameObject player;
+
+    public static uint LocalPlayerNetworkID { get; private set; }
+    private static GameObject _localPlayer;
+    public static GameObject LocalPlayer { get { return _localPlayer; } private set 
+            { _localPlayer = value;
+            LocalPlayerNetworkID = (uint)value.GetComponent<PrefabSaveInfo>()?.NetworkId;} }
 
     //TODO : Change this hackney solution lol
     static GameObject staticLocalPlayerEffects;
@@ -42,11 +47,11 @@ public class InitialWorldSetup : MonoBehaviour
 
         //Change to be if it actually cant find 
         if (entitySaveDataBytes == null || entitySaveDataBytes.Length == 0) {
-            player = SaveablePrefabManager.CreatePrefab("Player", Vector3.zero, 0f);
+            LocalPlayer = SaveablePrefabManager.CreatePrefab("Player", Vector3.zero, 0f);
 
         } else {
-            player = SaveObjectsManager.LocalPlayerFromSaveData;
-            Debug.Log("Player from save objects manager : " + player);
+            LocalPlayer = SaveObjectsManager.LocalPlayerFromSaveData;
+            Debug.Log("Player from save objects manager : " + LocalPlayer);
         }
 
 #if UNITY_EDITOR
@@ -61,7 +66,7 @@ public class InitialWorldSetup : MonoBehaviour
     }
 
     public void AddPlayerToGame(GameObject localPlayerPrefab) {
-        player = localPlayerPrefab;
+        LocalPlayer = localPlayerPrefab;
         StartCoroutine(LoadLocalPlayerThingsServer());
     }
 
@@ -70,14 +75,14 @@ public class InitialWorldSetup : MonoBehaviour
         while (!asyncInstantiateOperation.isDone) {
             yield return null;
         }
-        EventManager.SetLocalGameObjectPlayerAddedToScene(player);
+        EventManager.SetLocalGameObjectPlayerAddedToScene(LocalPlayer);
     }
 
     IEnumerator LoadLocalPlayerThings() {
         AsyncInstantiateOperation asyncInstantiateOperation = InstantiateAsync(localPlayerEffects);
-        while (!asyncInstantiateOperation.isDone || player == null) {
+        while (!asyncInstantiateOperation.isDone || LocalPlayer == null) {
             yield return null;
         }
-        EventManager.SetLocalGameObjectPlayerAddedToScene(player);
+        EventManager.SetLocalGameObjectPlayerAddedToScene(LocalPlayer);
     }
 }

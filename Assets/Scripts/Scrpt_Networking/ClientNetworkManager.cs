@@ -31,10 +31,6 @@ public class ClientNetworkManager : NetworkManager {
     private bool isActivated;
     private byte[] recieveBuffer;
 
-    bool playerCreated;
-
-    private uint localPlayerPrefabNetworkId;
-
     private static NetworkSenderFactory udpPacketFactory;
     private static NetworkSenderFactory tcpPacketFactory;
 
@@ -169,7 +165,7 @@ public class ClientNetworkManager : NetworkManager {
             byte[] recievedData = udpClient.EndReceive(result, ref udpEndPoint);
 
             ProcessThroughByteStream(recievedData, udpPacketFactory,
-                new SetValuesInPacketParams(null, currentSaveManager, initialWorldSetup, 0, localPlayerPrefabNetworkId, MAX_TIME_BEFORE_WE_RESYNC_PLAYER));
+                new SetValuesInPacketParams(null, currentSaveManager, initialWorldSetup, 0, InitialWorldSetup.LocalPlayerNetworkID, MAX_TIME_BEFORE_WE_RESYNC_PLAYER));
 
         }
         catch (ObjectDisposedException e) {
