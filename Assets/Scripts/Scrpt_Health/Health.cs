@@ -80,7 +80,7 @@ public class Health : MonoBehaviour
             if (rb != null)
             {
                 Vector3 knockbackDir = Vector3.zero; // TODO: set a proper direction
-                rb.AddForce(knockbackDir * 3f, ForceMode2D.Impulse);
+                rb.AddForce(knockbackDir * 1f, ForceMode2D.Impulse);
             }
         }
 

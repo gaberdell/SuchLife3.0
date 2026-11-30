@@ -196,6 +196,7 @@ public class PlayerMovement : MonoBehaviour
         //if detect a change in chunks
         if(currChunkPos != chunkPos)
         {
+            Debug.Log($"Player Chunk pos changed from {chunkPos} to {currChunkPos}");
             ChunkManager.renderPlayerChunks(transform.position);
             chunkPos = currChunkPos;
         }

@@ -118,8 +118,6 @@ public class CraftingUI : MonoBehaviour
 
     void onEnable(){
 
-        Debug.Log("enabled");
-
         for (int i = 0; i < 9; i++){
             crafting[i].isEmpty = true;
 
@@ -285,6 +283,10 @@ public class CraftingUI : MonoBehaviour
         {
             //don't overwrite displayed result; stop at first match found
             PanelItem.GetComponent<Image>().sprite = player.GetComponent<PlayerInventory>().empty;
+            PanelItem.GetComponent<Image>().enabled = false;
+        } else
+        {
+            PanelItem.GetComponent<Image>().enabled = true;
         }
     }
 
@@ -293,8 +295,6 @@ public class CraftingUI : MonoBehaviour
 
         if (firstButtonPress.type == null){ //If nothing has been selected yet
             //ignore selections of nothing - swapping when selecting nothing first is buggy and confusing behavior
-            Debug.Log(inventory);
-            Debug.Log(inventory[index]);
             if (inventory[index].isEmpty)
             {
                 firstButtonPress.type = null;
@@ -333,7 +333,6 @@ public class CraftingUI : MonoBehaviour
     {
         if (firstButtonPress.type == null)
         {
-            Debug.Log("one");
             //ignore selections of nothing
             if (crafting[index].isEmpty)
             {
@@ -356,7 +355,6 @@ public class CraftingUI : MonoBehaviour
         }
         else if (secondButtonPress.type == null)
         {
-            Debug.Log("two");
             secondButtonPress.type = "craft";
             secondButtonPress.index = index;
             //determine whether first button was in crafting grid or not
@@ -426,7 +424,6 @@ public class CraftingUI : MonoBehaviour
     //This differs from AddItem in PLayerInventory, because this is adding an item to a specific slot, not just the first avaliable one. Type is if we're adding to the crafting grid or inventory grid.
     //Type and Index are the type and index of the destination.
     void AddItemInSlot(Item item, string type, int index, int quantity = 1){
-        Debug.Log("slot" + index);
 
         InventorySlot destination; 
     
@@ -493,7 +490,6 @@ public class CraftingUI : MonoBehaviour
         }
 
         if(destination.quantity == 1 ){ 
-            Debug.Log("Removed") ;
             destination.isEmpty = true; 
             destination.item = null;
             destination.quantity = 0; 
@@ -705,7 +701,6 @@ public class CraftingUI : MonoBehaviour
             }
 
 
-            Debug.Log("Swap!");
             ///// girl youre dumb. 
             InventorySlot temp; 
 

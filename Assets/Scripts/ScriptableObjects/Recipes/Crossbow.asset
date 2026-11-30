@@ -13,13 +13,11 @@ MonoBehaviour:
   m_Name: Crossbow
   m_EditorClassIdentifier: 
   width: 1
-  height: 3
+  height: 1
   recipe_details:
-  - {fileID: 11400000, guid: e9d8760ba8756a04092c12bbf64cefcc, type: 2}
-  - {fileID: 0}
-  - {fileID: 11400000, guid: e9d8760ba8756a04092c12bbf64cefcc, type: 2}
+  - {fileID: 11400000, guid: 7b525d9ab2765d744ad0b99ed33c7a12, type: 2}
   result: {fileID: 11400000, guid: 57eb933f781c91c428fed0e334458e44, type: 2}
   resultQuantity: 1
-  anyOrder: 0
+  anyOrder: 1
   allowMirror: 1
   emptyitem: {fileID: 11400000, guid: 08bfc371bc663d24f82afb7f61b60a0a, type: 2}

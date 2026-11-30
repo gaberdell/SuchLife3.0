@@ -616,7 +616,7 @@ PrefabInstance:
     - target: {fileID: 435139195407733329, guid: 4ccf3e971f870cc4fa57afcca5010b1d, type: 3}
       propertyPath: albinoFoxEnemy
       value: 
-      objectReference: {fileID: 8959371218710664441, guid: e38d85a7d9bcc8746b9bfb19324b6edf, type: 3}
+      objectReference: {fileID: 8959371218710664441, guid: e81a577a32fd9f44d808077e11d3d4e0, type: 3}
     - target: {fileID: 435139195407733329, guid: 4ccf3e971f870cc4fa57afcca5010b1d, type: 3}
       propertyPath: groundTiles.Array.size
       value: 1

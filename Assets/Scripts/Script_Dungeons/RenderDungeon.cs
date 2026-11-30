@@ -114,9 +114,9 @@ public class RenderDungeon : MonoBehaviour
             if (node.drawYPos + node.roomInfo.height > ymax) ymax = node.drawYPos + node.roomInfo.height;
         }
         xmin += opts.dungeonOffsetX - 10;
-        xmax += opts.dungeonOffsetX + 10;
+        xmax += opts.dungeonOffsetX + 20;
         ymin += opts.dungeonOffsetY - 10;
-        ymax += opts.dungeonOffsetY + 10;
+        ymax += opts.dungeonOffsetY + 20;
 
         //set fill tile for dungeon chunks
         ChunkManager.setChunksFill(xmin, ymin, xmax - xmin, ymax - ymin, wallTile, groundTiles);

@@ -234,11 +234,7 @@
          "FFFFFFFFFF",
          "FFFFFFFFFF"
          ],
-         "entities": [{
-            "entityName": "Bomb",
-            "relativeX": 2,
-            "relativeY": 2
-         },
+         "entities": [
          {
             "entityName": "Bomb",
             "relativeX": 8,
@@ -268,8 +264,8 @@
             "entityName": "DungeonExit",
             "relativeX": 5,
             "relativeY": 5
-         },
-      {"entityName": "test"}],
+         }
+         ],
          "width": 12,
          "height": 10
       }

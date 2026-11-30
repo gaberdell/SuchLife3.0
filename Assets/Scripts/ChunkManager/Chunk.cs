@@ -179,6 +179,18 @@ public class Chunk
         {
             fillChunkWalls(wallTilemap);
             hasBeenRenderedOnce = true;
+        } else
+        {
+            Debug.Log("NOT FILLING CHUNK WALLS; WHY?");
+            if (hasBeenRenderedOnce)
+            {
+                Debug.Log("chunk has already been rendered");
+            }
+            if(wallTile == null)
+            {
+                Debug.Log("wall tile null");
+            }
+            //Debug.Log(wallTile.name);
         }
         rendered = true;
         //fill chunk tiles from data
