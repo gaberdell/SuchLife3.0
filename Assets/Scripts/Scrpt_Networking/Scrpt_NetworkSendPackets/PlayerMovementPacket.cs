@@ -60,7 +60,6 @@ public class PlayerMovementPacket : BaseNetworkSendPacket {
         ReadOnlyDictionary<int, PlayerNetworkDataToMovement> plrGODict = ServerNetworkManager.GetClientIdToPlayerGO();
 
         //Cach this
-
         if (plrGODict.TryGetValue(playerNetworkID, out PlayerNetworkDataToMovement value)) {
             value.SetPlayerControlValues(playerX, playerY, playerRot);
         }

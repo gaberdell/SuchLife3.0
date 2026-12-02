@@ -41,6 +41,7 @@ public class ServerNetworkManager : NetworkManager {
     private static NetworkSenderFactory tcpPacketFactory;
 
     public static bool AddClientIDToPlayer(int clientId, PlayerNetworkDataToMovement playerMov) {
+        Debug.Log($"Trying to add player move client id : {clientId}, playerMove thingy : {playerMov}");
         return clientIdToPlayerMovement.TryAdd(clientId, playerMov);
     }
 
@@ -183,14 +184,16 @@ public class ServerNetworkManager : NetworkManager {
 
             foreach (var client in tcpClients.Values) {
                 IPEndPoint tcpEndPoint = (IPEndPoint)client.Client.Client.RemoteEndPoint;
-                if (tcpEndPoint.Address.Equals(udpEndPoint.Address)) {
+
+                if (tcpEndPoint.Address.Equals(udpEndPoint.Address) && tcpEndPoint.Port.Equals(udpEndPoint.Port)) {
                     //Found matching client by IP adress. set udp endpoint
                     clientData = client;
                     client.EndPoint = udpEndPoint;
+                    
                     break;
                 }
             }
-
+            
             ProcessThroughByteStream(recievedData, udpPacketFactory,
                                 new SetValuesInPacketParams(null, null, null, clientData.ClientId));
         }
@@ -292,9 +295,7 @@ public class ServerNetworkManager : NetworkManager {
     static AddNetworkGameObject addTcpBasic(GameObject prefabToAdd) {
         PrefabSaveInfo curSaveInfo = prefabToAdd.GetComponent<PrefabSaveInfo>();
         Debug.Log($"CurSaveInfo {curSaveInfo}\nCurSaveInfo.NetworkID {curSaveInfo?.NetworkId}\nPrefab to add {prefabToAdd}\ncurrentSaveManager {currentSaveManager}");
-        AddNetworkGameObject addNewGO = new AddNetworkGameObject(curSaveInfo.NetworkId,
-            curSaveInfo.PrefabId, prefabToAdd.transform.position, prefabToAdd.transform.rotation.eulerAngles.z,
-             currentSaveManager.PrefabGetByteArray(prefabToAdd, false, false, true).ToArray());
+        AddNetworkGameObject addNewGO = new AddNetworkGameObject(currentSaveManager,curSaveInfo.NetworkId, prefabToAdd);
         return addNewGO;
     }
 

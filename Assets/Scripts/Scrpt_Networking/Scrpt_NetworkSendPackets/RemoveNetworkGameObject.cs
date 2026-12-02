@@ -34,7 +34,7 @@ public class RemoveNetworkGameObject : BaseNetworkSendPacket {
     public override void SetValuesInPacket(SetValuesInPacketParams pP) {
         byte[] bytes = pP.Packet.Skip(1).ToArray();
         itemId = (uint)ConvertToByteArray.ConvertBytesToValue(typeof(uint), bytes, out int bytesUsed);
-        BytesUsed = bytesUsed;
+        BytesUsed = 1 + bytesUsed;
     }
 
     public override bool IsTcp => true;

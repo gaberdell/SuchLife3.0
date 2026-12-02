@@ -172,15 +172,6 @@ public class SaveablePrefabManager : MonoBehaviour {
 
     public static GameObject CreatePrefab(byte[] prefabId, Vector3 position, float rotationZ, uint? id = null, bool isQuiet = false)
     {
-        string add = "{";
-        for (int i = 0; i < prefabId.Length; i++) {
-            add += prefabId[i] + ",";
-        }
-        add += "}";
-
-        Debug.Log("Print out prefab for create : " + add);
-        Debug.Log("Prefab length for create : " + prefabId.Length);
-
         return CreatePrefab(ByteToPrefabKey[prefabId], position, rotationZ, id, isQuiet);
     }
 

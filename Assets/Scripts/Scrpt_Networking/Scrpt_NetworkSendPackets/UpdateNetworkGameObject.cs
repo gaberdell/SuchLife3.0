@@ -87,13 +87,11 @@ public class UpdateNetworkGameObject : BaseNetworkSendPacket {
         if (SaveablePrefabManager.NetworkIdsPrefabs.TryGetValue(itemId, out GameObject gO)) {
             
             if (itemId != playerID) {
-                Debug.Log($"{itemId}, {gO.name} : {gameObjectPosX}, {gameObjectPosY}");
                 gO.transform.position = new Vector3(gameObjectPosX, gameObjectPosY, gO.transform.position.z);
                 gO.transform.rotation = Quaternion.Euler(gO.transform.rotation.eulerAngles.x, 
                                                             gO.transform.rotation.eulerAngles.y,
                                                             gameObjectRotation);
 
-                Debug.Log($"Chickentendies {gameObjectToSend}, {goPrefabSaveInfo.PrefabId}");
                 saveLoad.SetAllBytesInAPrefabSafe(gameObjectToSend, goPrefabSaveInfo.PrefabId, 
                                                        specificBytes, out int _, true);
             }

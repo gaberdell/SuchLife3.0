@@ -31,7 +31,7 @@ public class PacketWrapper : IDisposable
     }
 
     public int BytesLeftToRead() {
-        return packetBytes.Count - (readIndex + 1);
+        return packetBytes.Count - readIndex;
     }
 
     public void AddBytes(byte[] bytes) {

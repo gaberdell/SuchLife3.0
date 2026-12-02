@@ -62,6 +62,10 @@ public abstract class BaseNetworkSendPacket
     /// Checks if the function is compatible if so returns it
     /// For example most bytes check for an op code will check if it has it
     /// alongside meeting length requirements
+    /// 
+    /// NOTE : Be careful when implementing only check if it matches length
+    /// and other basic stuff as if lets say it points to something null or doesn't exsist
+    /// yet is in the UDP and is still technically readible it will still take up space
     /// </summary>
     /// <returns>Is the current byte compatible and stuff</returns>
     public abstract bool IsCompatible(SetValuesInPacketParams pP);

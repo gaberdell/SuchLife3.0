@@ -36,7 +36,6 @@ public class ClientNetworkManager : NetworkManager {
 
     public void StartClient(string ip, ushort port) {
         try {
-            Debug.Log(String.Format("Joining server Ip of server : {0}, Port is {1}", ip, port));
             isActivated = true;
 
             tcpClient = new TcpClient(ip, port);
@@ -45,7 +44,9 @@ public class ClientNetworkManager : NetworkManager {
 
             tcpStream.BeginRead(recieveBuffer, 0, MAX_TCP_RECIEVE_BUFFER, onRecieveDataTcp, null);
 
-            udpClient = new UdpClient(ip, port);
+            //Technically could also just feed it our clients local port but whateva
+            udpClient = new UdpClient((IPEndPoint)tcpClient.Client.LocalEndPoint);
+            udpClient.Connect(ip, port);
             udpClient.BeginReceive(onRecieveDataUdp, null);
 
             Debug.Log("Attempting to send to tcp");
@@ -60,7 +61,7 @@ public class ClientNetworkManager : NetworkManager {
             sendDataWithTcp(new PlayerAddPacket(DataService.localPlayerUUID, DataService.LoadGlobalPlayerAvatarData()).GetPacketBytes());
         }
         catch (Exception e) {
-            Debug.LogError(e.Message);
+            Debug.LogError($"{e.Message}\n{e.StackTrace}");
             StopClient();
             //TODO: Put actual connecting screen here instead of just dumping the player out to the main menu
             //if they fail and also explain why
@@ -132,8 +133,10 @@ public class ClientNetworkManager : NetworkManager {
             if (bytesRead > 0) {
                 byte[] tcpBytes = recieveBuffer.Take(bytesRead).ToArray();
 
+                ByteArrayPrint.PrintByteArray(tcpBytes, $"TCP BYTES RECIEVED {bytesRead} : ");
+
                 ProcessThroughByteStream(tcpBytes, tcpPacketFactory,
-                    new SetValuesInPacketParams(null, currentSaveManager, initialWorldSetup));
+                    new SetValuesInPacketParams(null, currentSaveManager, initialWorldSetup), true);
 
             }
             else {

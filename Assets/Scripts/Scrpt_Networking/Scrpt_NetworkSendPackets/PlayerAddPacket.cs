@@ -48,7 +48,7 @@ public class PlayerAddPacket : BaseNetworkSendPacket {
         playerGUID = (Guid)ConvertToByteArray.ConvertBytesToValue(typeof(Guid), plrBytes, out int bytesUsed);
         playerUsername = (string)ConvertToByteArray.ConvertBytesToValue(typeof(string), 
                                                         plrBytes.Skip(bytesUsed).ToArray(), out int stringLen);
-        BytesUsed = bytesUsed + stringLen;
+        BytesUsed = 1 + bytesUsed + stringLen;
 
         saveLoad = pP.SaveLoad;
         playerClientID = pP.PlayerClientID;
@@ -68,6 +68,7 @@ public class PlayerAddPacket : BaseNetworkSendPacket {
         //Send over added gameobjects to new player
         bool isPlayerAlreadyInGame = false;
         foreach (GameObject saveObject in SaveablePrefabManager.SaveablePrefabs) {
+            Debug.Log($"Sending prefab named over {saveObject.name}");
             BaseNetworkSendPacket packetToSend = null;
 
             PlayerGUIDInfo isOurPlayer = saveObject.GetComponent<PlayerGUIDInfo>();
@@ -81,17 +82,15 @@ public class PlayerAddPacket : BaseNetworkSendPacket {
                 //Tell server our player info
                 ServerNetworkManager.AddPlayer(playerGUID, saveObject);
                 ServerNetworkManager.AddClientIDToPlayer(playerClientID, saveObject.GetComponent<PlayerNetworkDataToMovement>());
-                Debug.Log("Exiting Early due to player already exsisting");
             }
             else {
-                packetToSend = new AddNetworkGameObject(saveInfo.NetworkId,
-            saveInfo.PrefabId, saveObject.transform.position, saveObject.transform.rotation.eulerAngles.z,
-             saveLoad.PrefabGetByteArray(saveObject, false, false, true).ToArray());
+                packetToSend = new AddNetworkGameObject(saveLoad, saveInfo.NetworkId, saveObject);
             }
             ServerNetworkManager.SendToTcp(playerClientID, packetToSend.GetPacketBytes());
         }
 
         if (isPlayerAlreadyInGame) {
+            Debug.Log("Exiting Early due to player already exsisting");
             return;
         }
         
@@ -109,7 +108,7 @@ public class PlayerAddPacket : BaseNetworkSendPacket {
                 packetToSendOver = new AddPlayerFromNetwork(prefabSaveInfo.NetworkId, Vector3.zero, 0f);
             }
             else {
-                packetToSendOver = new AddNetworkGameObject(prefabSaveInfo.NetworkId, prefabSaveInfo.PrefabId, Vector3.zero, 0f, null);
+                packetToSendOver = new AddNetworkGameObject(saveLoad, prefabSaveInfo.NetworkId, newPlayer);
             }
             ServerNetworkManager.SendToTcp(clientPair.Key, packetToSendOver.GetPacketBytes());
         }

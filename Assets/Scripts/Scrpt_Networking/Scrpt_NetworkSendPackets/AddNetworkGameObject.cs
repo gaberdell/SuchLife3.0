@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.XR;
@@ -12,10 +13,8 @@ TCP : Add game object to the scene
 +--------+--------+--------+--------+--------+--------+--------+--------+
 |        PLAYER_POS_X_FLOAT         |        PLAYER_POS_Y_FLOAT         |
 +--------+--------+--------+--------+--------+--------+--------+--------+
-|        PLAYER_POS_Z_FLOAT         |        PLAYER_ROT_Z_FLOAT         |
-+--------+--------+--------+--------+--------+--------+--------+--------+
-|      REST_OF_SERIALIZED_DATA      
-+--------+--------+--------+-- . .  .
+|        PLAYER_ROT_Z_FLOAT         |      REST_OF_SERIALIZED_DATA      
++--------+--------+--------+--------+--------+--------+--------+-- . .  .
 */
 
 public class AddNetworkGameObject : BaseNetworkSendPacket {
@@ -23,15 +22,17 @@ public class AddNetworkGameObject : BaseNetworkSendPacket {
     private SaveObjectsManager saveLoad;
     private uint itemId;
     private byte[] prefabId;
-    private Vector3 gameObjectPos;
+    private float gameObjectPosX;
+    private float gameObjectPosY;
     private float gameObjectRotation;
     private byte[] specificBytes;
 
     //Vars needed to send over
+    private GameObject gameObjectToSend;
 
     //Vars needed for send back
 
-    public override int RequiredBytesToUse { get; protected set; } = 23;
+    public override int RequiredBytesToUse { get; protected set; } = 19;
 
     public override bool IsCompatible(SetValuesInPacketParams pP) {
         return BasicCompatibleChecker(pP.Packet, NetworkOpCodeEnum.ADD_PREFAB);
@@ -39,47 +40,47 @@ public class AddNetworkGameObject : BaseNetworkSendPacket {
 
     public AddNetworkGameObject() { }
 
-    public AddNetworkGameObject(uint iI, byte[] pId, 
-                                Vector3 goPos, float rot, byte[] extraInfoBytes) {
+    public AddNetworkGameObject(SaveObjectsManager sl, uint iI, GameObject goTS) {
+        saveLoad = sl;
+        gameObjectToSend = goTS;
         itemId = iI;
-        prefabId = pId;
-        gameObjectPos = goPos;
-        gameObjectRotation = rot;
-        specificBytes = extraInfoBytes;
     }
 
 
     public override void SetValuesInPacket(SetValuesInPacketParams pP) {
         byte[] packet = pP.Packet.Skip(1).ToArray();
-        itemId = (uint)ConvertToByteArray.ConvertBytesToValue(typeof(uint), packet, out int skipAmount);
-        int bytesUsedAfterIdOfPrefab = Array.IndexOf(packet.Skip(skipAmount).ToArray(), (byte)0) + 1;
-        prefabId = packet.Skip(skipAmount).Take(bytesUsedAfterIdOfPrefab - 1).ToArray();
-        gameObjectPos = (Vector3)ConvertToByteArray.ConvertBytesToValue(typeof(Vector3), packet.Skip(bytesUsedAfterIdOfPrefab).ToArray(), out int bytesUsed);
-        gameObjectRotation = (float)ConvertToByteArray.ConvertBytesToValue(typeof(float), packet.Skip(bytesUsedAfterIdOfPrefab + bytesUsed).ToArray(), out int rotBytesUsed);
+        itemId = (uint)ConvertToByteArray.ConvertBytesToValue(typeof(uint), packet, out int idBytesUsed);
+        //Note sense clipped by skip basically gets the size of the prefab ID
+        int bytesUsedAfterIdOfPrefab = Array.IndexOf(packet.Skip(idBytesUsed).ToArray(), (byte)0) + 1;
+        prefabId = packet.Skip(idBytesUsed).Take(bytesUsedAfterIdOfPrefab - 1).ToArray();
+        gameObjectPosX = (float)ConvertToByteArray.ConvertBytesToValue(typeof(float), packet.Skip(idBytesUsed + bytesUsedAfterIdOfPrefab).ToArray(), out int posBytesUsedX);
+        gameObjectPosY = (float)ConvertToByteArray.ConvertBytesToValue(typeof(float), packet.Skip(idBytesUsed + bytesUsedAfterIdOfPrefab + posBytesUsedX).ToArray(), out int posBytesUsedY);
+        gameObjectRotation = (float)ConvertToByteArray.ConvertBytesToValue(typeof(float), packet.Skip(idBytesUsed + bytesUsedAfterIdOfPrefab + posBytesUsedX + posBytesUsedY).ToArray(), out int rotBytesUsed);
 
-        specificBytes = packet.Skip(bytesUsedAfterIdOfPrefab + bytesUsed + rotBytesUsed).ToArray();//Overcharged here to instead be the values to set it too
+                        //Dont need a plus one cuz packet already is plus 1 ahead
+        specificBytes = packet.Skip(idBytesUsed + bytesUsedAfterIdOfPrefab + posBytesUsedX + posBytesUsedY + rotBytesUsed).ToArray();
 
-        ByteArrayPrint.PrintByteArray(packet, "Network Add Game object equals : ");
-        Debug.Log($"{bytesUsedAfterIdOfPrefab}");
-        ByteArrayPrint.PrintByteArray(prefabId, "Network Add Game object equals : ");
+        //Will return a negative value if it failed to get an amount of bytes we dont care tho just set it to zero
+        int specificBytesUsed = Math.Max(0, pP.SaveLoad.GetAmountOfBytesUsedInPrefab(prefabId, specificBytes, true));
 
-        BytesUsed = skipAmount + bytesUsed + rotBytesUsed + pP.SaveLoad.GetAmountOfBytesUsedInPrefab(prefabId, specificBytes); //Disregared extra bytes till better solution found to process them
+        ByteArrayPrint.PrintByteArray(specificBytes, "Specific bytes to be processed : ");
+        Debug.Log($"IdBytes used : {idBytesUsed}, bytesUsedAsIdOfPrefab : {bytesUsedAfterIdOfPrefab},\nposBytesUsedX : {posBytesUsedX}, posBytesUsedY : {posBytesUsedY}\nrotBytesUsed : {rotBytesUsed}, AmountOfBytesUsed : {specificBytesUsed}");
+        //ByteArrayPrint.PrintByteArray(prefabId, "Network Add Game object equals : ");
+
+        BytesUsed = 1 + idBytesUsed + bytesUsedAfterIdOfPrefab + posBytesUsedX + posBytesUsedY + rotBytesUsed + specificBytesUsed;
         saveLoad = pP.SaveLoad;
     }
 
     public override bool IsTcp => true;
 
     public override byte[] GetPacketBytes() {
+        List<byte> serializedData = saveLoad.PrefabGetByteArray(gameObjectToSend, true, true, true);
         byte[] uintByte = ConvertToByteArray.ConvertValueToBytes(itemId);
-        byte[] gameObjectPosByte = ConvertToByteArray.ConvertValueToBytes(gameObjectPos);
-        byte[] gameObjectRotationByte = ConvertToByteArray.ConvertValueToBytes(gameObjectRotation);
-        return (new byte[1] {(byte)NetworkOpCodeEnum.ADD_PREFAB})
-                .Concat(uintByte).Concat(prefabId).Concat(new byte[1] { 0 })
-                .Concat(gameObjectPosByte).Concat(gameObjectRotationByte).ToArray();
+        return (new byte[1] { (byte)NetworkOpCodeEnum.ADD_PREFAB }).Concat(uintByte).Concat(serializedData).ToArray();
     }
 
     public override void ExecuteSentBytes() {
-        GameObject newPrefab = SaveablePrefabManager.CreatePrefab(prefabId, gameObjectPos, gameObjectRotation, itemId);
+        GameObject newPrefab = SaveablePrefabManager.CreatePrefab(prefabId, new Vector2(gameObjectPosX, gameObjectPosY), gameObjectRotation, itemId);
         //Not totally accurate but gives us a good guestimate
 
         saveLoad.SetAllBytesInAPrefabSafe(newPrefab, prefabId, specificBytes, out int _, true);
