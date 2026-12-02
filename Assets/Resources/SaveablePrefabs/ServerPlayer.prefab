@@ -2757,11 +2757,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   heldItemIndex: 0
-  currentlyHeld: {fileID: 324757969995828777}
+  currentlyHeld: {fileID: 8132244114368443803}
   CurrentlyHeldItem: {fileID: 0}
-  isAnimated: 0
-  maxTiltAngle: 10
-  restLocalAngle: 180
 --- !u!114 &-8592456655081058913
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2774,6 +2771,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f18de4eaeb34bdf43a3e43e1576bef45, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  PlayerUsername: 
+  textToCopy: {fileID: 0}
+  textOffset: {x: 0, y: 0, z: 0}
 --- !u!1 &4152069555864584868
 GameObject:
   m_ObjectHideFlags: 0
