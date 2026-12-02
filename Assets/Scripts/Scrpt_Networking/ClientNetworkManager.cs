@@ -8,9 +8,15 @@ using System.Net.Sockets;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
+/*
+NOTE These are only for the scripts that send it over
+    so this script won't have the bytes it recieves on it
 
-public class ClientNetworkManager : MonoBehaviour
-{
+Note Protocols are specified inside of BaseNetwork send packet
+ */
+
+public class ClientNetworkManager : NetworkManager {
+
     private static int MAX_TCP_RECIEVE_BUFFER = 4096;
 
     private float MAX_TIME_BEFORE_WE_RESYNC_PLAYER = 0.0f;
@@ -25,17 +31,11 @@ public class ClientNetworkManager : MonoBehaviour
     private bool isActivated;
     private byte[] recieveBuffer;
 
-    bool playerCreated;
-
-    private uint localPlayerPrefabNetworkId;
-
-    private ConcurrentQueue<NetworkMainThreadStruct> ExecuteOtherThreadRequestQueue;
-
-    private float lastTimeUpdatedPlayerPos = 0;
+    private static NetworkSenderFactory udpPacketFactory;
+    private static NetworkSenderFactory tcpPacketFactory;
 
     public void StartClient(string ip, ushort port) {
         try {
-            Debug.Log(String.Format("Joining server Ip of server : {0}, Port is {1}", ip, port));
             isActivated = true;
 
             tcpClient = new TcpClient(ip, port);
@@ -44,7 +44,9 @@ public class ClientNetworkManager : MonoBehaviour
 
             tcpStream.BeginRead(recieveBuffer, 0, MAX_TCP_RECIEVE_BUFFER, onRecieveDataTcp, null);
 
-            udpClient = new UdpClient(ip, port);
+            //Technically could also just feed it our clients local port but whateva
+            udpClient = new UdpClient((IPEndPoint)tcpClient.Client.LocalEndPoint);
+            udpClient.Connect(ip, port);
             udpClient.BeginReceive(onRecieveDataUdp, null);
 
             Debug.Log("Attempting to send to tcp");
@@ -55,10 +57,11 @@ public class ClientNetworkManager : MonoBehaviour
                 }
             }
 
-            sendDataWithTcp(DataService.localPlayerUUID.ToByteArray());
+            
+            sendDataWithTcp(new PlayerAddPacket(DataService.localPlayerUUID, DataService.LoadGlobalPlayerAvatarData()).GetPacketBytes());
         }
         catch (Exception e) {
-            Debug.LogError(e.Message);
+            Debug.LogError($"{e.Message}\n{e.StackTrace}");
             StopClient();
             //TODO: Put actual connecting screen here instead of just dumping the player out to the main menu
             //if they fail and also explain why
@@ -69,13 +72,16 @@ public class ClientNetworkManager : MonoBehaviour
     public void OnApplicationQuit() {
         StopClient();
     }
+    public void OnDisable() {
+        StopClient();
+    }
 
     public void StopClient() {
         udpClient?.Close();
         tcpStream?.Close();
         tcpClient?.Close();
         isActivated = false;
-        Debug.Log("Client Shut Down");
+        Debug.Log("Client Shut Down (if it was running to begin with..)");
     }
 
 
@@ -87,8 +93,16 @@ public class ClientNetworkManager : MonoBehaviour
     void Start()
     {
         if (!DataService.IsLocalSave && DataService.IsMultiplayer) {
-            ExecuteOtherThreadRequestQueue = new ConcurrentQueue<NetworkMainThreadStruct>();
+            ExecuteOtherThreadRequestQueue = new ConcurrentQueue<BaseNetworkSendPacket>();
             initialWorldSetup = FindAnyObjectByType<InitialWorldSetup>();
+
+            BaseNetworkSendPacket[] udpPacketTypes = { new UpdateNetworkGameObject() };
+            udpPacketFactory = new NetworkSenderFactory(udpPacketTypes);
+
+            BaseNetworkSendPacket[] tcpPacketTypes = { new AddPlayerFromNetwork(), 
+                                                new AddNetworkGameObject(), new RemoveNetworkGameObject()};
+            tcpPacketFactory = new NetworkSenderFactory(tcpPacketTypes);
+
             if (!Uri.TryCreate(DataService.IpOfServer, UriKind.Absolute, out Uri urlWithIpAndPort)) {
                 Debug.Log("Try with http?");
                 Debug.Log("http://" + DataService.IpOfServer);
@@ -113,61 +127,23 @@ public class ClientNetworkManager : MonoBehaviour
 
     private void onRecieveDataTcp(IAsyncResult result) {
         try {
+            //TCP stream reads everything including multiple requests at once sometimes
             int bytesRead = tcpStream.EndRead(result);
+
             if (bytesRead > 0) {
-                byte[] data = new byte[bytesRead];
-                for (int i = 0; i < bytesRead; i++) {
-                    data[i] = recieveBuffer[i];
-                    //Debug.Log(String.Format("Packet index i {0} : {1}", i, data[i]));
-                }
+                byte[] tcpBytes = recieveBuffer.Take(bytesRead).ToArray();
 
-                using (PacketWrapper packet = new PacketWrapper(data)) {
-                    //TODO : Make Client processing stuff
-                    //Make me print a pretty message to da screen
-                    byte[] packetBytes = packet.GetBytes();
+                ByteArrayPrint.PrintByteArray(tcpBytes, $"TCP BYTES RECIEVED {bytesRead} : ");
 
-                    NetworkMainThreadStruct newCommand = new NetworkMainThreadStruct();
-                    newCommand.networkOpCode = (NetworkOpCodeEnum)packetBytes[0];
+                ProcessThroughByteStream(tcpBytes, tcpPacketFactory,
+                    new SetValuesInPacketParams(null, currentSaveManager, initialWorldSetup), true);
 
-                    uint newPrefabNetworkId = (uint)ConvertToByteArray.ConvertBytesToValue(typeof(uint), packetBytes.Skip(1).ToArray(), out int bytesForUInt);
-
-                    Vector3 prefabPosition = Vector3.zero;
-                    Vector3 eulerRotation = Vector3.zero;
-                    int totalBytesUsed = 0;
-
-                    if (newCommand.networkOpCode != NetworkOpCodeEnum.REMOVE_PREFAB) {
-                        prefabPosition = (Vector3)ConvertToByteArray.ConvertBytesToValue(typeof(Vector3), packetBytes.Skip(1+ bytesForUInt).ToArray(), out int bytesUsedForPos);
-                        eulerRotation = (Vector3)ConvertToByteArray.ConvertBytesToValue(typeof(Vector3), packetBytes.Skip(1 + bytesForUInt + bytesUsedForPos).ToArray(), out int rotBytesUsed);
-                        totalBytesUsed = 1 + bytesForUInt + bytesUsedForPos + rotBytesUsed;
-                    }
-                    
-                    newCommand.prefabPosition = prefabPosition;
-                    newCommand.prefabRotation = eulerRotation;
-                    newCommand.networkId = newPrefabNetworkId;
-                    
-                    if (newCommand.networkOpCode == NetworkOpCodeEnum.ADD_PREFAB) {
-                        int zeroByte = 0;
-                        for (int i = totalBytesUsed; i < packetBytes.Length; i++) {
-                            if (packetBytes[i] == 0) {
-                                zeroByte = i;
-                                break;
-                            }
-                        }
-
-                        newCommand.idOfPrefab = packetBytes.Skip(totalBytesUsed).Take(zeroByte - totalBytesUsed - 1).ToArray();
-
-                    }
-                    else {
-                        newCommand.idOfPrefab = null;
-                    }
-
-                    ExecuteOtherThreadRequestQueue.Enqueue(newCommand);
-                }
             }
             else {
                 Debug.Log("TCP connection ended");
                 StopClient();
             }
+
             recieveBuffer = new byte[MAX_TCP_RECIEVE_BUFFER];
             tcpStream.BeginRead(recieveBuffer, 0, recieveBuffer.Length, onRecieveDataTcp, null);
         }
@@ -179,7 +155,7 @@ public class ClientNetworkManager : MonoBehaviour
             Debug.Log("Just means it was closed during read this");
         }
         catch (Exception e) {
-            Debug.LogError("Error reading TCP message booting from server : " + e.Message);
+            Debug.LogError($"Error reading TCP message booting from server : {e.Message}\nStacktrace equals : {e.StackTrace}");
             StopClient();
         }
     }
@@ -188,37 +164,23 @@ public class ClientNetworkManager : MonoBehaviour
     private void onRecieveDataUdp(IAsyncResult result) {
         try {
             IPEndPoint udpEndPoint = new IPEndPoint(IPAddress.Any, 0);
-
+            
             byte[] recievedData = udpClient.EndReceive(result, ref udpEndPoint);
 
-            using (PacketWrapper packet = new PacketWrapper(recievedData)) {
-                //TODO : Text processing suff ig
-                //Make me print a pretty message to da screen
-                if (packet.GetBytes() == null || packet.GetBytes().Length == 0) {
-                    Debug.Log("Something bad has happened in the Data recieve UDP as we have a udp of zero byte!?");
-                    return;
-                }
-                byte[] packetBytes = packet.GetBytes();
+            ProcessThroughByteStream(recievedData, udpPacketFactory,
+                new SetValuesInPacketParams(null, currentSaveManager, initialWorldSetup, 0, InitialWorldSetup.LocalPlayerNetworkID, MAX_TIME_BEFORE_WE_RESYNC_PLAYER));
 
-                NetworkMainThreadStruct newCommand = new NetworkMainThreadStruct();
-                newCommand.networkOpCode = NetworkOpCodeEnum.UPDATE_PREFAB;
-
-                uint objectUIntIdToUpdate = (uint)ConvertToByteArray.ConvertBytesToValue(typeof(uint), packetBytes, out int skipAmount);
-
-                Vector3 prefabPosition = (Vector3)ConvertToByteArray.ConvertBytesToValue(typeof(Vector3), packetBytes.Skip(skipAmount).ToArray(), out int bytesUsed);
-                Vector3 eulerRotation = (Vector3)ConvertToByteArray.ConvertBytesToValue(typeof(Vector3), packetBytes.Skip(skipAmount + bytesUsed).ToArray(), out int rotBytesUsed);
-
-                newCommand.networkId = objectUIntIdToUpdate;
-                newCommand.prefabPosition = prefabPosition;
-                newCommand.prefabRotation = eulerRotation;
-
-                newCommand.idOfPrefab = packetBytes.Skip(skipAmount + bytesUsed + rotBytesUsed).ToArray();//Overcharged here to instead be the values to set it too
-
-                ExecuteOtherThreadRequestQueue.Enqueue(newCommand);
-            }
+        }
+        catch (ObjectDisposedException e) {
+            Debug.Log($"Server UDP is closed and we tried to call it (this is best way to deal with this btw) : {e.Message}");
+            return;
+        }
+        catch (SocketException e) {
+            Debug.Log($"Server UDP socket is closed and we tried to call it (this is best way to deal with this btw) : {e.Message}");
+            return;
         }
         catch (Exception e) {
-            Debug.LogError(e.Message);
+            Debug.LogError($"UDP exception : {e.Message}\nUDP stacktrace : {e.StackTrace}");
         }
 
         udpClient.BeginReceive(onRecieveDataUdp, null);
@@ -227,11 +189,8 @@ public class ClientNetworkManager : MonoBehaviour
     private void sendDataWithTcp(byte[] bytes) {
         try {
             using (PacketWrapper packet = new PacketWrapper()) {
-                Debug.Log("Inside packet wrapper");
                 packet.AddBytes(bytes);
-                Debug.Log("Added Bytes to TCP");
                 byte[] data = packet.GetBytes();
-                Debug.Log("Sending to TCP?");
                 tcpStream.Write(data, 0, data.Length);
             }
         }
@@ -256,48 +215,9 @@ public class ClientNetworkManager : MonoBehaviour
 
     void DispatchCommandsOnMainThread() {
         while (ExecuteOtherThreadRequestQueue.Count > 0) {
-            bool isNotBlocked = ExecuteOtherThreadRequestQueue.TryDequeue(out NetworkMainThreadStruct newCommand);
+            bool isNotBlocked = ExecuteOtherThreadRequestQueue.TryDequeue(out BaseNetworkSendPacket newCommand);
             if (isNotBlocked) {
-                switch (newCommand.networkOpCode) {
-                    case NetworkOpCodeEnum.ADD_LOCAL_PLAYER:
-                        if (SaveablePrefabManager.NetworkIdsPrefabs.ContainsKey(newCommand.networkId)) {
-                            SaveablePrefabManager.DeletePrefab(newCommand.networkId);
-                        }
-
-                        localPlayerPrefabNetworkId = newCommand.networkId;
-                        GameObject newPlayer = SaveablePrefabManager.CreatePrefab("Player", newCommand.prefabPosition, Quaternion.Euler(newCommand.prefabRotation), newCommand.networkId);
-                        initialWorldSetup.AddPlayerToGame(newPlayer);
-                        break;
-                    case NetworkOpCodeEnum.ADD_PREFAB:
-                        GameObject newPrefab = SaveablePrefabManager.CreatePrefab(newCommand.idOfPrefab, newCommand.prefabPosition, Quaternion.Euler(newCommand.prefabRotation), newCommand.networkId);
-                        break;
-                    case NetworkOpCodeEnum.REMOVE_PREFAB:
-                        SaveablePrefabManager.DeletePrefab(newCommand.networkId);
-                        break;
-                    case NetworkOpCodeEnum.UPDATE_PREFAB:
-                        if (SaveablePrefabManager.NetworkIdsPrefabs.TryGetValue(newCommand.networkId, out GameObject gO)) {
-
-                            if (newCommand.networkId != localPlayerPrefabNetworkId) {
-                                gO.transform.position = newCommand.prefabPosition;
-                                gO.transform.rotation = Quaternion.Euler(newCommand.prefabRotation);
-
-                                currentSaveManager.SetAllBytesInAPrefab(SaveablePrefabManager.NetworkIdsPrefabs[newCommand.networkId], null, newCommand.idOfPrefab, out int _);
-                            }
-                            else {
-                                if (Time.time - lastTimeUpdatedPlayerPos > MAX_TIME_BEFORE_WE_RESYNC_PLAYER) {
-                                    lastTimeUpdatedPlayerPos = Time.time;
-                                    gO.transform.position = newCommand.prefabPosition;
-                                    //TODO : Sync rotation
-                                    //gO.transform.rotation = Quaternion.Euler(newCommand.prefabRotation);
-                                }
-                            }
-                        }
-                        else {
-                            Debug.Log("UDP Packet recieved! However this object seems to not exsist yet sorry!");
-                            return;
-                        }
-                        break;
-                }
+                newCommand.ExecuteSentBytes();
             }
         }
     }
@@ -307,20 +227,14 @@ public class ClientNetworkManager : MonoBehaviour
         if (isActivated) {
             float xValue = InputHandler.Instance.MoveInput.x;
             float yValue = InputHandler.Instance.MoveInput.y;
-            byte[] xBytes = ConvertToByteArray.ConvertValueToBytes(xValue);
-            byte[] yBytes = ConvertToByteArray.ConvertValueToBytes(yValue);
-
-            sendDataWithUdp(xBytes.Concat(yBytes).ToArray());
+            float rot = InputHandler.Instance.GetMouseLookPos();
+            
+            sendDataWithUdp(new PlayerMovementPacket(xValue, yValue, rot).GetPacketBytes());
             // sendDataWithUdp(;
             if (Input.GetKeyDown(KeyCode.X)) {
                 StopClient();
-            }/*
-            else if (Input.GetKeyDown(KeyCode.T)) {
-                sendDataWithTcp();
             }
-            else if (Input.GetKeyDown(KeyCode.U)) {
-              //  sendDataWithUdp();
-            }*/
+
             DispatchCommandsOnMainThread();
         }
 

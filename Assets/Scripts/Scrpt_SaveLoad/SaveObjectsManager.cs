@@ -4,18 +4,44 @@ using System.Linq;
 using System.Reflection;
 using UnityEngine;
 
+
+//Smaller helper record to encapsulate stuff
+public record SaveFieldData {
+
+    public FieldInfo SaveField { get; set; }
+    public Saveable SaveAttribute { get; set; }
+
+    public SaveFieldData(FieldInfo Field, Saveable Attribute) {
+        SaveField = Field;
+        SaveAttribute = Attribute;
+    }
+}
+
 //Small helper class to encapsualte stuff
 public class MonoBehaviourSaveFields {
 
     public MonoBehaviourSaveFields(Type saveType) {
         MonobehaviorSaveType = saveType;
-        SaveFields = new List<FieldInfo> ();
+        SaveFields = new List<SaveFieldData>();
     }
 
 
     public Type MonobehaviorSaveType;
-    public List<FieldInfo> SaveFields;
+    public List<SaveFieldData> SaveFields;
 }
+
+
+/*
+Jist of a save object
+ 0      7 8     15 16    23 24    31 32    39 40    47 48    55 56    63
++--------+--------+--------+--------+--------+--------+--------+--------+
+|             NETWORK_ID            |          ITEM_POS_X_FLOAT         |
++--------+--------+--------+--------+--------+--------+--------+--------+
+|          ITEM_POS_Y_FLOAT         |          ITEM_ROT_Z_FLOAT         |
++--------+--------+--------+--------+--------+--------+--------+--------+
+|      REST_OF_SERIALIZED_DATA 
++--------+--------+--------+--------+-- . .  .
+*/
 
 //Thx for this for how to use the OnApplicationQuit and stuff
 //https://gamedev.stackexchange.com/questions/191550/saving-settings-when-exiting-the-application
@@ -51,13 +77,7 @@ public class SaveObjectsManager : MonoBehaviour
         //Lets get loading!
         if (DataService.IsLocalSave) {
 #if UNITY_EDITOR
-            byte[] localSaveData = DataService.LoadEntitySaveData();
-            string printString = "Loaded Byte index of total length " + localSaveData.Length.ToString() + " : { ";
-            for (int i = 0; i < localSaveData.Length; i++) {
-                printString += localSaveData[i].ToString() + ", ";
-            }
-            printString += "}";
-            Debug.Log(printString);
+            ByteArrayPrint.PrintByteArray(DataService.LoadEntitySaveData(), "Loaded Byte index of total length : ");
 #endif
 
             LoadAllEntityDataToPrefabs(DataService.LoadEntitySaveData());
@@ -94,14 +114,25 @@ public class SaveObjectsManager : MonoBehaviour
 
 
     void GetAllSaveableMonoBehaviors(GameObject prefabAdded) {
+        if (saveableMonoBehaviorQuickRetriveDictionary.ContainsKey(prefabAdded)) {
+            return;
+        }
+
+        PrefabSaveInfo prefabSaveInfo = prefabAdded.GetComponent<PrefabSaveInfo>();
+        List<MonoBehaviourSaveFields> monoBehaviorAndTypeOrder = PrefabToMonoBehaviorFieldOrder[prefabSaveInfo.PrefabId];
 
         List<MonoBehaviour> listToAdd = new List<MonoBehaviour>();
 
+        int currentComponentIndex = 0;
         foreach (MonoBehaviour component in prefabAdded.GetComponents<MonoBehaviour>()) {
             SaveableComponent saveableId = (SaveableComponent)Attribute.GetCustomAttribute(component.GetType(), typeof(SaveableComponent));
 
             if (saveableId != null) {
                 listToAdd.Add(component);
+                if (component.GetType() != monoBehaviorAndTypeOrder[currentComponentIndex].MonobehaviorSaveType) {
+                    Debug.Log($"{prefabAdded.name} has mis-match when adding {component.GetType().Name}");
+                }
+                currentComponentIndex++;
             }
         }
 
@@ -115,15 +146,6 @@ public class SaveObjectsManager : MonoBehaviour
     }
 
     void LoadAllEntityDataToPrefabs(byte[] byteData) {
-
-#if UNITY_EDITOR
-        string printString = "Loaded Byte index of total to prefab length " + byteData.Length.ToString() + " : { ";
-        for (int i = 0; i < byteData.Length; i++) {
-            printString += byteData[i].ToString() + ", ";
-        }
-        printString += "}";
-        Debug.Log(printString);
-#endif
 
         while (byteData.Length > 0) {
             PrefabCreateFromByteArray(byteData, out int readBytes);
@@ -145,12 +167,7 @@ public class SaveObjectsManager : MonoBehaviour
             DataService.SaveTilemapData(TilemapSaveLoad.SaveGrid());
 
 #if UNITY_EDITOR
-            string printString = "Loaded Byte index of total length " + saveData.Length.ToString() + " : { ";
-            for (int i = 0; i < saveData.Length; i++) {
-                printString += saveData[i].ToString() + ", ";
-            }
-            printString += "}";
-            Debug.Log(printString);
+            ByteArrayPrint.PrintByteArray(saveData, "Loaded Byte index of total length : ");
 #endif
         }
     }
@@ -168,7 +185,48 @@ public class SaveObjectsManager : MonoBehaviour
         return savePrefab.ToArray();
     }
 
-    public void SetAllBytesInAPrefab(GameObject prefab, byte[] prefabId, byte[] dataToSetTo, out int readBytes) {
+    public int GetAmountOfBytesUsedInPrefab(byte[] prefabId, byte[] dataToSetTo, bool isHidden = false) {
+        int readBytes = 0;
+
+        List<MonoBehaviourSaveFields> monoBehaviorAndTypeOrder = PrefabToMonoBehaviorFieldOrder[prefabId];
+
+        //Get a generic version to read through
+        GameObject prefab = SaveablePrefabManager.ByteToPrefabKey[prefabId];
+
+        for (int i = 0; i < monoBehaviorAndTypeOrder.Count; i++) {
+            MonoBehaviourSaveFields componentType = monoBehaviorAndTypeOrder[i];
+            foreach (SaveFieldData field in componentType.SaveFields) {
+                if (readBytes > dataToSetTo.Length) { return -1; }
+                if (isHidden && field.SaveAttribute.HiddenOverNetwork) {continue;}
+
+
+                int bytesUsed = ConvertToByteArray.GetSizeOfValue(field.SaveField.FieldType, dataToSetTo.Skip(readBytes).ToArray());
+                if (bytesUsed == -1) { return -1; }
+                readBytes += bytesUsed;
+            }
+
+        }
+
+        return readBytes;
+    }
+
+    public void SetAllBytesInAPrefabSafe(GameObject prefab, byte[] prefabId, byte[] dataToSetTo, out int readBytes, bool isHidden = false) {
+        if (prefabId == null) {
+            prefabId = prefab.GetComponent<PrefabSaveInfo>().PrefabId;
+        }
+
+        int bytesUsedForPrefabSave = GetAmountOfBytesUsedInPrefab(prefabId, dataToSetTo, isHidden);
+
+        if (bytesUsedForPrefabSave > 0) {
+            SetAllBytesInAPrefab(prefab, prefabId, dataToSetTo, out readBytes, isHidden);
+        }
+        else {
+            readBytes = 0;
+        }
+
+    }
+
+    public void SetAllBytesInAPrefab(GameObject prefab, byte[] prefabId, byte[] dataToSetTo, out int readBytes, bool isHidden = false) {
         readBytes = 0;
 
         if (prefabId == null) {
@@ -181,21 +239,17 @@ public class SaveObjectsManager : MonoBehaviour
             MonoBehaviourSaveFields componentType = monoBehaviorAndTypeOrder[i];
 
             MonoBehaviour component;
-            //ARE THESE SUPPOSED TO BE ZERO CHANGE IT BACK IF IM WRONG :SKULL:
-            if (saveableMonoBehaviorQuickRetriveDictionary.TryGetValue(prefab, out List<MonoBehaviour> saveableMonobehaviors)) {
-                component = saveableMonobehaviors[i];
-            }
-            else {
+            if (!saveableMonoBehaviorQuickRetriveDictionary.TryGetValue(prefab, out List<MonoBehaviour> saveableMonobehaviors)) {
                 GetAllSaveableMonoBehaviors(prefab);
-
-                component = saveableMonoBehaviorQuickRetriveDictionary[prefab][i];
             }
 
-            
+            component = saveableMonobehaviors.Find((e) => e.GetType() == componentType.MonobehaviorSaveType);
 
-            foreach (FieldInfo field in componentType.SaveFields) {
-                field.SetValue(component, ConvertToByteArray.ConvertBytesToValue(field.FieldType, dataToSetTo.Skip(readBytes).ToArray(), out int bytesUsed));
-                readBytes += bytesUsed;
+            foreach (SaveFieldData field in componentType.SaveFields) {
+                if (!isHidden || !field.SaveAttribute.HiddenOverNetwork) {
+                    field.SaveField.SetValue(component, ConvertToByteArray.ConvertBytesToValue(field.SaveField.FieldType, dataToSetTo.Skip(readBytes).ToArray(), out int bytesUsed));
+                    readBytes += bytesUsed;
+                }
             }
 
         }
@@ -204,11 +258,12 @@ public class SaveObjectsManager : MonoBehaviour
     GameObject PrefabCreateFromByteArray(byte[] dataToSetTo, out int readBytes) {
         readBytes = 0;
 
-        for (; readBytes < dataToSetTo.Length; readBytes++) {
+        readBytes = Array.IndexOf(dataToSetTo, (byte)0);
+        /*for (; readBytes < dataToSetTo.Length; readBytes++) {
             if (dataToSetTo[readBytes] == 0) {
                 break;
             }
-        }
+        }*/
 
         byte[] id = dataToSetTo.Take(readBytes).ToArray();
 
@@ -221,17 +276,21 @@ public class SaveObjectsManager : MonoBehaviour
         readBytes++;
 
 
-        Vector3 prefabPosition = (Vector3)ConvertToByteArray.ConvertBytesToValue(typeof(Vector3), dataToSetTo.Skip(readBytes).ToArray(), out int bytesUsed);
-        Vector3 eulerRotation = (Vector3)ConvertToByteArray.ConvertBytesToValue(typeof(Vector3), dataToSetTo.Skip(readBytes + bytesUsed).ToArray(), out int rotBytesUsed);
+        ByteArrayPrint.PrintByteArray(dataToSetTo.Skip(readBytes).ToArray(), "Array Loaded before checking pos : ");
 
-        GameObject prefab = SaveablePrefabManager.CreatePrefab(id, prefabPosition, Quaternion.Euler(eulerRotation.x, eulerRotation.y, eulerRotation.z));
+        //Vector3 prefabPosition = (Vector3)ConvertToByteArray.ConvertBytesToValue(typeof(Vector3), dataToSetTo.Skip(readBytes).ToArray(), out int bytesUsed);
+        float prefabPosX = (float)ConvertToByteArray.ConvertBytesToValue(typeof(float), dataToSetTo.Skip(readBytes).ToArray(), out int bytesUsedX);
+        float prefabPosY = (float)ConvertToByteArray.ConvertBytesToValue(typeof(float), dataToSetTo.Skip(readBytes + bytesUsedX).ToArray(), out int bytesUsedY);
+        float eulerRotationZ = (float)ConvertToByteArray.ConvertBytesToValue(typeof(float), dataToSetTo.Skip(readBytes + bytesUsedX + bytesUsedY).ToArray(), out int rotBytesUsed);
+
+        GameObject prefab = SaveablePrefabManager.CreatePrefab(id, new Vector2(prefabPosX, prefabPosY), eulerRotationZ);
 
         // Finds the ID referring to Player Prefab at Runtime, allowing Player Prefab IDs to change in the future
         if (id.Length == 1 && id[0] == SaveablePrefabManager.GetPlayerPrefabID()) {
             LocalPlayerFromSaveData = prefab;
         }
         //newStartPos += idDelinatorPosition; Idk this makes more sense to me idk tho
-        readBytes += bytesUsed + rotBytesUsed;
+        readBytes += bytesUsedX + bytesUsedY + rotBytesUsed;
 
         SetAllBytesInAPrefab(prefab, id, dataToSetTo.Skip(readBytes).ToArray(), out int newBytesUsed);
         readBytes += newBytesUsed;
@@ -241,7 +300,7 @@ public class SaveObjectsManager : MonoBehaviour
 
 
 
-    public List<byte> PrefabGetByteArray(GameObject prefab, bool addId = true) {
+    public List<byte> PrefabGetByteArray(GameObject prefab, bool addId = true, bool addRotAndPos = true, bool isHidden = false) {
         PrefabSaveInfo prefabSaveInfo = prefab.GetComponent<PrefabSaveInfo>();
 
         if (prefabSaveInfo == null) {
@@ -256,37 +315,48 @@ public class SaveObjectsManager : MonoBehaviour
             returnArray.Add(0);
         }
 
-        byte[] prefabPosition = ConvertToByteArray.ConvertValueToBytes(prefab.transform.position);
-        byte[] prefabRotation = ConvertToByteArray.ConvertValueToBytes(prefab.transform.rotation.eulerAngles);
+        if (addRotAndPos) {
+            byte[] prefabPositionX = ConvertToByteArray.ConvertValueToBytes(prefab.transform.position.x);
+            byte[] prefabPositionY = ConvertToByteArray.ConvertValueToBytes(prefab.transform.position.y);
+            byte[] prefabRotation = ConvertToByteArray.ConvertValueToBytes(prefab.transform.rotation.eulerAngles.z);
+            returnArray.AddRange(prefabPositionX);
+            returnArray.AddRange(prefabPositionY);
+            returnArray.AddRange(prefabRotation);
+        }
 
-        returnArray.AddRange(prefabPosition);
-        returnArray.AddRange(prefabRotation);
-        
         List<MonoBehaviourSaveFields> monoBehaviorAndTypeOrder = PrefabToMonoBehaviorFieldOrder[prefabSaveInfo.PrefabId];
 
+        List<MonoBehaviour> saveableMonobehaviors;
+        if (!saveableMonoBehaviorQuickRetriveDictionary.TryGetValue(prefab, out saveableMonobehaviors)) {
+            GetAllSaveableMonoBehaviors(prefab);
+            saveableMonobehaviors = saveableMonoBehaviorQuickRetriveDictionary[prefab];
+        }
+
+        //Debug.Log($"MonoBehaviorTypeAndOrder.count {monoBehaviorAndTypeOrder.Count}\nsaveableMonobehaviors.Count {saveableMonobehaviors.Count}");
         for (int i = 0; i < monoBehaviorAndTypeOrder.Count; i++) {
             MonoBehaviourSaveFields componentType = monoBehaviorAndTypeOrder[i];
+            MonoBehaviour component = saveableMonobehaviors[i];
 
-            MonoBehaviour component;
-            if (saveableMonoBehaviorQuickRetriveDictionary.TryGetValue(prefab, out List<MonoBehaviour> saveableMonobehaviors)) {
-                component = saveableMonobehaviors[0];
-            }
-            else {
-                GetAllSaveableMonoBehaviors(prefab);
 
-                component = saveableMonoBehaviorQuickRetriveDictionary[prefab][0];
-            }
-
-            //MonoBehaviour component = saveableMonoBehaviorQuickRetriveDictionary[prefab][0];
-
-            foreach (FieldInfo field in componentType.SaveFields) {
-                returnArray.AddRange(ConvertToByteArray.ConvertValueToBytes(field.GetValue(component)));
+            foreach (SaveFieldData field in componentType.SaveFields) {
+                //Debug.Log($"What is component?35 {component}\nField name {field.Name}\nField value {field.GetValue(component)}");
+                if (!isHidden || !field.SaveAttribute.HiddenOverNetwork) {
+                    returnArray.AddRange(ConvertToByteArray.ConvertValueToBytes(field.SaveField.GetValue(component)));
+                }
             }
         }
 
         return returnArray;
     }
 
+    //TODO : Possibly change the system so it saves stuff with strname allowing for updates :skull:
+    /// <summary>
+    /// Gets a ordered list of saveable MonoBehaviors with their saveable Fields under them.
+    /// List is ordered based on order of the string SaveName (Ex. Save name "A" goes before
+    /// "B").
+    /// </summary>
+    /// <param name="prefab">Prefab we want to save</param>
+    /// <returns>Ordered MonoBehaviorSaveFields list</returns>
     List<MonoBehaviourSaveFields> AddPrefabSavableType(GameObject prefab) {
         List<MonoBehaviourSaveFields> monoToSort = new List<MonoBehaviourSaveFields>();
 
@@ -297,41 +367,22 @@ public class SaveObjectsManager : MonoBehaviour
 
             FieldInfo[] field = component.GetType().GetFields(BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance);
 
-
+            MonoBehaviourSaveFields newSaveField = new MonoBehaviourSaveFields(component.GetType());
+            
             for (int i = 0; i < field.Length; i++) {
-
                 FieldInfo fieldToCheck = field[i];
 
                 Saveable newSavableAttribute = (Saveable)Attribute.GetCustomAttribute(fieldToCheck, typeof(Saveable));
-
-
                 if (newSavableAttribute != null) {
-                    MonoBehaviourSaveFields ourTuple = monoToSort.Find(i => i.MonobehaviorSaveType == component.GetType());
-
-
-                    if (ourTuple != null) {
-                        ourTuple.SaveFields.Add(fieldToCheck);
-                    }
-                    else {
-                        ourTuple = new MonoBehaviourSaveFields(component.GetType());
-                        ourTuple.SaveFields.Add(fieldToCheck);
-                    }
-
-                    monoToSort.Add(ourTuple);
+                    newSaveField.SaveFields.Add(new SaveFieldData(fieldToCheck, newSavableAttribute));
                 }
 
             }
 
-
-            MonoBehaviourSaveFields ourMono = monoToSort.Find(i => i.MonobehaviorSaveType == component.GetType());
-
-            if (ourMono != null) {
-                IOrderedEnumerable<FieldInfo> orderedField = ourMono.SaveFields.OrderBy(fieldInfo => ((Saveable)Attribute.GetCustomAttribute(fieldInfo, typeof(Saveable))).SaveName); ;
-
-                ourMono.SaveFields = orderedField.ToList();
-
-
-                //ourMono.SaveFields = (List<FieldInfo>) ourMono.SaveFields.OrderBy(fieldInfo => ((Saveable)Attribute.GetCustomAttribute(fieldInfo, typeof(Saveable))).SaveName);
+            if (newSaveField.SaveFields.Count > 0) {
+                IOrderedEnumerable<SaveFieldData> orderedField = newSaveField.SaveFields.OrderBy(saveFieldData => saveFieldData.SaveAttribute.SaveName);
+                newSaveField.SaveFields = orderedField.ToList();
+                monoToSort.Add(newSaveField);
             }
         }
 

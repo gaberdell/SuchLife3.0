@@ -20,16 +20,13 @@ public class NetworkLoadInto : MonoBehaviour
 
 #if UNITY_SERVER
     //UNITY_STANDALONE is opposite of UNITY_SERVER
-    static string SETTINGS_POSITION_DIRECTORY;
     static ushort DEFAULT_SUCH_LIFE_PORT = 8376;
     static int DEFAULT_SUCH_LIFE_FPS = 120;
 
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
-        SETTINGS_POSITION_DIRECTORY = Application.persistentDataPath+"/Saves/ServerSettings.json";
-
-        if (!File.Exists(SETTINGS_POSITION_DIRECTORY)) {
+        if (!DataService.IsGlobalServerData()) {
             ServerSettings newServerSettings = new ServerSettings();
             SaveInfo newSaveWorld = DataService.NewSave("Server World", 0);
             newServerSettings.PathOfLoadInto = newSaveWorld.path;
@@ -37,13 +34,10 @@ public class NetworkLoadInto : MonoBehaviour
             newServerSettings.MaxFPS = DEFAULT_SUCH_LIFE_FPS;
 
             DataService.PortOfServerWeAreHosting = newServerSettings.Port;
-            File.WriteAllText(SETTINGS_POSITION_DIRECTORY, JsonUtility.ToJson(newServerSettings));
+            DataService.SaveGlobalServerData(JsonUtility.ToJson(newServerSettings));
         }
 
-
-        Debug.Log(SETTINGS_POSITION_DIRECTORY);
-
-        ServerSettings basicSaveInfo = JsonUtility.FromJson<ServerSettings>(File.ReadAllText(SETTINGS_POSITION_DIRECTORY));
+        ServerSettings basicSaveInfo = JsonUtility.FromJson<ServerSettings>(DataService.LoadGlobalServerData());
         //Ignore native refresh rate the game doesn't even use the camera anyway
         QualitySettings.vSyncCount = 0;
         Application.targetFrameRate = basicSaveInfo.MaxFPS;

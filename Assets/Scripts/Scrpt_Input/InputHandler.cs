@@ -282,6 +282,13 @@ public class InputHandler : MonoBehaviour
         return Mouse.current.position.ReadValue();
     }
 
+    public float GetMouseLookPos() {
+        Vector2 tempVec = 2f * Mouse.current.position.ReadValue() / new Vector2(Screen.width, Screen.height);
+        tempVec -= Vector2.one;
+
+        return Mathf.Atan2(tempVec.y, tempVec.x);
+    }
+    
     public Vector2 GetMouseScroll()
     {
         return Mouse.current.scroll.ReadValue();

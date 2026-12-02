@@ -49,16 +49,22 @@ public class DataService {
     const string BASIC_SAVE_NAME = "Basic.json";
     const string WORLD_DATA_SAVE_NAME = "WorldData.save";
     const string ENTITY_SAVE_NAME = "Entity.save";
+    const string PLAYER_AVATAR_DATA = "PlayerGlobalData.save";
+    const string SERVER_SETTINGS_DATA = "ServerSettings.json";
 
     const string SERVER_SAVES_FOLDER_NAME = "ServerSaves";
 
     private static string WORLD_SCENE_NAME = "MainGameplayScene";
+
+    private static string GLOBAL_SAVE_VARIABLES = "GlobalSaves";
 
     const uint currentSaveVersion = 0; //idk deal with 
 
     private static string savePath = Application.persistentDataPath + "/" + SAVES_FOLDER_NAME + "/";
 
     private static string serverSavePath = Application.persistentDataPath + "/" + SERVER_SAVES_FOLDER_NAME + "/";
+
+    private static string globalSavePath = Application.persistentDataPath + "/" + GLOBAL_SAVE_VARIABLES + "/";
 
     private static string saveName = null; // name of the current world's save file
     private static string worldName = null; // name of the current world
@@ -76,9 +82,8 @@ public class DataService {
 
         List<SaveInfo> allBasicSaveData = new List<SaveInfo>();
         string[] files = Directory.GetDirectories(savePath);
-    
-        foreach (string filePath in files)
-        {
+
+        foreach (string filePath in files) {
             string fileText = File.ReadAllText(filePath + "/" + BASIC_SAVE_NAME);
 
             SaveInfo basicSaveInfo = JsonUtility.FromJson<SaveInfo>(fileText);
@@ -114,15 +119,21 @@ public class DataService {
         return name.ToLower().Replace(' ', '-');
     }
 
-    // given a world name and directory ensures that the name is unique
-    public static string EnsureUniqueName(string directory, string name)
-    {
+    public static bool FileOrDirectoryExsists(string path) {
+        return File.Exists(path) || Directory.Exists(path);
+    }
 
-        if (Directory.Exists(directory + name))
+
+    // given a world name and directory ensures that the name is unique
+    //End to clip is like .json or something that might screw up the raw naming
+    public static string EnsureUniqueName(string directory, string name, string endToClip = null)
+    {
+        Debug.Log($"Testing if {directory + name + endToClip} exsists {File.Exists(directory + name + endToClip)}");
+        if (FileOrDirectoryExsists(directory + name + endToClip))
         {
             uint addI = 0;
             string newName = name + addI.ToString();
-            while (Directory.Exists(directory + newName))
+            while (FileOrDirectoryExsists(directory + newName + endToClip))
             {
                 addI++;
 
@@ -132,7 +143,8 @@ public class DataService {
                     name += "0";
             }
 
-        return newName;
+            Debug.Log($"Returning {newName}");
+            return newName;
         }
 
         return name;
@@ -159,12 +171,6 @@ public class DataService {
         saveName = EnsureUniqueName(savePath, saveName);
 
         saveFolder = saveName;
-
-        //saveName += ".json";
-
-        //bool success = SaveCurr();
-        //if (!success)
-        //    return SAVEINFO_NULL; // returns blank save info
 
         string almostFinishedPath = savePath + saveFolder + "/";
         Directory.CreateDirectory(almostFinishedPath);
@@ -242,7 +248,7 @@ public class DataService {
             worldName = newWorldName;
         }
 
-        saveName = EnsureUniqueName(serverSavePath, saveName);
+        saveName = EnsureUniqueName(serverSavePath, saveName, ".json");
 
 
         string finishedPath = serverSavePath+saveName+".json";
@@ -281,7 +287,7 @@ public class DataService {
         return newCloneServer;
     }
     public static void DeleteServerSaveData(ServerInfo saveInfo) {
-        Directory.Delete(saveInfo.path);
+        File.Delete(saveInfo.path);
     }
 
 
@@ -297,6 +303,47 @@ public class DataService {
     public static void SaveEntitySaveData(byte[] saveData) {
         File.WriteAllBytes(currentSavePath + "/" + ENTITY_SAVE_NAME, saveData);
     }
+
+    public static void SaveGlobalPlayerAvatarData(string playerUsername) {
+        if (!Directory.Exists(globalSavePath)) {
+            Directory.CreateDirectory(globalSavePath);
+        }
+
+        File.WriteAllText(globalSavePath + PLAYER_AVATAR_DATA, playerUsername);
+    }
+
+    public static string LoadGlobalPlayerAvatarData() {
+        if (File.Exists(globalSavePath + PLAYER_AVATAR_DATA)) {
+            return File.ReadAllText(globalSavePath + PLAYER_AVATAR_DATA);
+        }
+        return "guest";
+    }
+
+
+    //Settings for a server that a server build would run
+    public static bool IsGlobalServerData() {
+        if (!Directory.Exists(globalSavePath)) {
+            Directory.CreateDirectory(globalSavePath);
+        }
+
+        return File.Exists(globalSavePath + SERVER_SETTINGS_DATA);
+    }
+
+    public static void SaveGlobalServerData(string jsonInformation) {
+        if (!Directory.Exists(globalSavePath)) {
+            Directory.CreateDirectory(globalSavePath);
+        }
+
+        File.WriteAllText(globalSavePath + SERVER_SETTINGS_DATA, jsonInformation);
+    }
+
+    public static string LoadGlobalServerData() {
+        if (File.Exists(globalSavePath + SERVER_SETTINGS_DATA)) {
+            return File.ReadAllText(globalSavePath + SERVER_SETTINGS_DATA);
+        }
+        return null;
+    }
+
 
     // Tilemap save/load addition
     public static void SaveTilemapData(byte[] saveData) {

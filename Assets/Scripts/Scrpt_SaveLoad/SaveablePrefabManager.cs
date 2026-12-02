@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.ConstrainedExecution;
 using UnityEngine;
 
 //https://stackoverflow.com/questions/4854207/get-a-specific-bit-from-byte
@@ -33,7 +34,9 @@ public class SaveablePrefabManager : MonoBehaviour {
 
     static public List<GameObject> SaveablePrefabs { get; private set; }
 
+    //Set this later as a massive array why use dictionary overhead
     static public Dictionary<uint, GameObject> NetworkIdsPrefabs {get; private set;}
+    static public Dictionary<uint, PrefabSaveInfo> NetworkIdsSaveInfoCache { get; private set; }
 
     static uint MAX_BYTES_FOR_ENTITIES = 1024;
 
@@ -55,6 +58,13 @@ public class SaveablePrefabManager : MonoBehaviour {
         return (exactByte & (oneByte << byteLocation)) != 0;
     }
 
+    static bool retrieveIsActiveEntitySafe(uint location) {
+        if (1 + location / 8 > currentlyActiveEntities.Length) {
+            return false;
+        }
+        return retrieveIsActiveEntity(location);
+    }
+
     static void removeLocation(uint location)
     {
         byte byteComplement = (byte) ~(1 << ((byte)location % 8));
@@ -62,11 +72,20 @@ public class SaveablePrefabManager : MonoBehaviour {
         currentlyActiveEntities[location / 8] &= byteComplement;
     }
 
-    static void addLocation(uint location)
-    {
-        byte byteLocation = (byte) (1 << ((byte)location % 8));
+
+    static void addLocation(uint location) {
+        byte byteLocation = (byte)(1 << ((byte)location % 8));
 
         currentlyActiveEntities[location / 8] |= byteLocation;
+    }
+    static void addLocationSafe(uint location)
+    {
+        uint newSize = 1 + location / 8;
+        if (newSize > currentlyActiveEntities.Length) {
+            Array.Resize<byte>(ref currentlyActiveEntities, (int)newSize);
+        }
+
+        addLocation(location);
     }
 
     static uint getUnoccupiedId()
@@ -101,16 +120,17 @@ public class SaveablePrefabManager : MonoBehaviour {
 
         SaveablePrefabs.Remove(prefab);
         NetworkIdsPrefabs.Remove(entity.NetworkId);
+        NetworkIdsSaveInfoCache.Remove(entity.NetworkId);
 
         EventManager.SetPrefabRemovedFromScene(prefab);
 
         Destroy(prefab);
     }
 
-    static public GameObject CreatePrefab(GameObject prefab, Vector3 position, Quaternion rotation, uint? id = null, bool isQuiet = false)
+    static public GameObject CreatePrefab(GameObject prefab, Vector3 position, float rotationZ, uint? id = null, bool isQuiet = false)
     {
         //Maybe use object pooling
-        GameObject newObject = Instantiate(prefab, position, rotation);
+        GameObject newObject = Instantiate(prefab, position, Quaternion.Euler(0f,0f,rotationZ));
 
         PrefabSaveInfo entity = newObject.gameObject.AddComponent<PrefabSaveInfo>();
         entity.PrefabId = PrefabToByteKey[prefab];
@@ -119,17 +139,20 @@ public class SaveablePrefabManager : MonoBehaviour {
             entity.NetworkId = getUnoccupiedId();
         }
         else {
+            Debug.Log("Id of thing we trying to add : " + id);
             uint idReal = (uint)id;
 
-            if (retrieveIsActiveEntity(idReal)) {
+            if (retrieveIsActiveEntitySafe(idReal)) {
                 throw new Exception("Already exsists exception :sob:");
             }
-            addLocation(idReal);
             entity.NetworkId = idReal;
         }
 
+        addLocationSafe(entity.NetworkId);
+;
         SaveablePrefabs.Add(newObject);
         NetworkIdsPrefabs.Add(entity.NetworkId, newObject);
+        NetworkIdsSaveInfoCache.Add(entity.NetworkId, entity);
 
         if (!isQuiet) {
             EventManager.SetPrefabAddedToScene(newObject);
@@ -140,17 +163,18 @@ public class SaveablePrefabManager : MonoBehaviour {
 
     static public GameObject CreatePrefab(string prefabName, uint? id = null, bool isQuiet = false)
     {
-        return CreatePrefab(StringToPrefabKey[prefabName], Vector3.zero, Quaternion.identity, id, isQuiet);
+        return CreatePrefab(StringToPrefabKey[prefabName], Vector3.zero, 0f, id, isQuiet);
     }
 
-    public static GameObject CreatePrefab(string prefabName, Vector3 position, Quaternion rotation, uint? id = null, bool isQuiet = false)
+    public static GameObject CreatePrefab(string prefabName, Vector3 position, float rotationZ, uint? id = null, bool isQuiet = false)
     {
-        return CreatePrefab(StringToPrefabKey[prefabName], position, rotation, id, isQuiet);
+        return CreatePrefab(StringToPrefabKey[prefabName], position, rotationZ, id, isQuiet);
     }
 
-    public static GameObject CreatePrefab(byte[] prefabId, Vector3 position, Quaternion rotation, uint? id = null, bool isQuiet = false)
+    public static GameObject CreatePrefab(byte[] prefabId, Vector3 position, float rotationZ, uint? id = null, bool isQuiet = false)
     {
-        return CreatePrefab(ByteToPrefabKey[prefabId], position, rotation, id, isQuiet);
+        ByteArrayPrint.PrintByteArray(prefabId, "Attempting to grab : ");
+        return CreatePrefab(ByteToPrefabKey[prefabId], position, rotationZ, id, isQuiet);
     }
 
 #if UNITY_EDITOR
@@ -192,6 +216,7 @@ public class SaveablePrefabManager : MonoBehaviour {
         {
             GameObject cur = ALL_PREFABS[count];
             ByteToPrefabKey.Add(new byte[1] { (byte)(count+1) }, cur);
+            Debug.Log($"Adding number {count} : with name {cur}");
             StringToPrefabKey.Add(cur.name, cur);
             if (cur.name == "Player") { PlayerPrefabID = (byte)(count+1); }
             Debug.Log(cur.name);
@@ -200,6 +225,7 @@ public class SaveablePrefabManager : MonoBehaviour {
         PrefabToByteKey = ByteToPrefabKey.ToDictionary((i) => i.Value, (i) => i.Key);
 
         NetworkIdsPrefabs = new Dictionary<uint, GameObject>();
+        NetworkIdsSaveInfoCache = new Dictionary<uint, PrefabSaveInfo>();
     }
     void Awake()
     {

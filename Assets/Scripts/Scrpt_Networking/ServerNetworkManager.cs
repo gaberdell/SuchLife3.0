@@ -1,14 +1,21 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using UnityEngine;
 
-public class ServerNetworkManager : MonoBehaviour
-{
+/*
+NOTE These are only for the scripts that send it over
+    so this script won't have the bytes it recieves on it
+
+Note Protocols are specified inside of BaseNetwork send packet
+ */
+
+public class ServerNetworkManager : NetworkManager {
 
     private static int MAX_TCP_BUFFER_ALLOCATION = 4096;
 
@@ -23,15 +30,39 @@ public class ServerNetworkManager : MonoBehaviour
 
     private static bool isActivated;
 
-    private static Dictionary<int, GameObject> players;
+    private static Dictionary<Guid, GameObject> players;
+    private static Dictionary<int, PlayerNetworkDataToMovement> clientIdToPlayerMovement;
 
     //TODO : Decouple this from the other thing but for rn just getting it working
-    private SaveObjectsManager currentSaveManager;
+    private static SaveObjectsManager currentSaveManager;
 
-    private static ConcurrentQueue<NetworkMainThreadStruct> ExecuteOtherThreadRequestQueue;
+
+    private static NetworkSenderFactory udpPacketFactory;
+    private static NetworkSenderFactory tcpPacketFactory;
+
+    public static bool AddClientIDToPlayer(int clientId, PlayerNetworkDataToMovement playerMov) {
+        Debug.Log($"Trying to add player move client id : {clientId}, playerMove thingy : {playerMov}");
+        return clientIdToPlayerMovement.TryAdd(clientId, playerMov);
+    }
+
+    public static bool AddPlayer(Guid playerGUID, GameObject player) {
+        return players.TryAdd(playerGUID, player);
+    }
+
+    public static void EnqueMainThreadRequest(BaseNetworkSendPacket bNSP) {
+        ExecuteOtherThreadRequestQueue.Enqueue(bNSP);
+    }
+
+    public static ReadOnlyDictionary<int, TcpClientData> GetTcpClientData() {
+        return new ReadOnlyDictionary<int, TcpClientData>(tcpClients);
+    }
+
+    public static ReadOnlyDictionary<int, PlayerNetworkDataToMovement> GetClientIdToPlayerGO() {
+        return new ReadOnlyDictionary<int, PlayerNetworkDataToMovement>(clientIdToPlayerMovement);
+    }
 
     public static void StartServer(ushort port) {
-        Debug.Log(String.Format("Starting server with port {0}", port));
+        Debug.Log($"Starting server with port {port}");
         tcpListener = new TcpListener(IPAddress.Any, port);
         tcpListener.Start();
         tcpListener.BeginAcceptSocket(onAcceptTcpClient, null);
@@ -95,78 +126,17 @@ public class ServerNetworkManager : MonoBehaviour
 
     static void onRecieveDataTcp(IAsyncResult result) {
         TcpClientData data = (TcpClientData)result.AsyncState;
-
         try {
             int bytesRead = data.Stream.EndRead(result);
+
+            Debug.Log("Bytes read from the amogus : " + bytesRead);
+
             if (bytesRead > 0) {
                 //Clip data to bytes we want
-                byte[] tcpBytes = new byte[bytesRead];
-                for (int i = 0; i < bytesRead; i++) {
-                    tcpBytes[i] = data.Buffer[i];
-                }
+                byte[] tcpBytes = data.Buffer.Take(bytesRead).ToArray();
 
-                using (PacketWrapper packet = new PacketWrapper(tcpBytes)) {
-                    //TODO : Text processing suff ig
-                    //Make me print a pretty message to da screen
-
-                    //Player will send over the GUID
-                    //Server will respond by sending over all nessecary information about saveable bytes to add to their game
-
-                    //Essentially if we could find the players GUID in the player prefab
-                    //Then that player is that prefab
-                    bool doesPlayerAlreadyExsistInScene = false;
-                    Debug.Log(SaveablePrefabManager.SaveablePrefabs.Count);
-                    
-                    //Ok so apperently attempting to index one of these causes an error so frick
-                    for (int i = 0; i < SaveablePrefabManager.SaveablePrefabs.Count; i++) {
-                        Debug.Log("Amogus");
-                        Debug.Log("Is this null " + SaveablePrefabManager.SaveablePrefabs);
-                        Debug.Log("Is this object null " + SaveablePrefabManager.SaveablePrefabs[i]);
-                        Debug.Log("Please state your name : " + SaveablePrefabManager.SaveablePrefabs[i].name);
-                    }
-
-                    int sus35 = SaveablePrefabManager.SaveablePrefabs.Count;
-                    Debug.Log(sus35);
-                    for (int i = 0; i < sus35; i++) {
-                        Debug.Log("Amogus2");
-                        Debug.Log("Please state your name : " + SaveablePrefabManager.SaveablePrefabs[i].name);
-                    }
-
-
-//-------------------------------------TODO: SWITCH OVER TO USING THE DEAL_WITH_TCP_CONNECTION sense it stalls when trying to index a dictionary--------------
-
-                    foreach (GameObject saveObject in SaveablePrefabManager.SaveablePrefabs) {
-                        Debug.Log("Please state your name : " + saveObject.name);
-                        PrefabSaveInfo saveInfo = saveObject.GetComponent<PrefabSaveInfo>();
-                        Debug.Log("After name state");
-                        byte[] bytesToSendToTellLocalClient = addTcpBasic(saveObject);
-
-                        PlayerGUIDInfo playerInfo = saveObject.GetComponent<PlayerGUIDInfo>();
-                        if (playerInfo != null) {
-                            Debug.Log("Current Player Info string : " + playerInfo.guid.ToString());
-                            Debug.Log("Incoming TCP Info string : " + new Guid(packet.GetBytes()).ToString());
-                        }
-                        if (playerInfo != null && playerInfo.guid == new Guid(packet.GetBytes())) {
-                            doesPlayerAlreadyExsistInScene = true;
-                            players.Add(data.ClientId, saveObject);
-                            bytesToSendToTellLocalClient[0] = (byte)NetworkOpCodeEnum.ADD_LOCAL_PLAYER;
-                        }
-
-                        SendToTcp(data.ClientId, bytesToSendToTellLocalClient);
-                    }
-
-                    if (!doesPlayerAlreadyExsistInScene) {
-                        NetworkMainThreadStruct newCommand = new NetworkMainThreadStruct();
-
-                        newCommand.networkOpCode = NetworkOpCodeEnum.ADD_LOCAL_PLAYER;
-                        newCommand.prefabPosition = Vector3.zero;
-                        newCommand.prefabRotation = Vector3.zero;
-                        newCommand.tcpOriginId = data.ClientId;
-                        newCommand.idOfPrefab = packet.GetBytes(); //Overload with GUID in this case
-
-                        ExecuteOtherThreadRequestQueue.Enqueue(newCommand);
-                    }
-                }
+                ProcessThroughByteStream(tcpBytes, tcpPacketFactory,
+                                    new SetValuesInPacketParams(null, currentSaveManager, null, data.ClientId));
 
                 data.Buffer = new byte[MAX_TCP_BUFFER_ALLOCATION];
                 data.Stream.BeginRead(data.Buffer, 0, MAX_TCP_BUFFER_ALLOCATION, onRecieveDataTcp, data);
@@ -176,8 +146,11 @@ public class ServerNetworkManager : MonoBehaviour
                 IPEndPoint clientEndPoint = (IPEndPoint)data.Client.Client.RemoteEndPoint;
 
                 Debug.Log("Peacefully lost client : " + clientEndPoint.Address + ":" + clientEndPoint.Port);
-                SaveablePrefabManager.DeletePrefab(players[data.ClientId]);
-                players.Remove(data.ClientId);
+                Debug.Log("Peacefully lost client");
+                //Probably don't want to do this as we want player to persist between sessions
+                //SaveablePrefabManager.DeletePrefab(players[data.ClientId]);
+                //Dont think we need to remove this.. No probably keeping track of player who left
+                //players.Remove(data.ClientId);
                 data.Client.Close();
             }
         }
@@ -190,12 +163,12 @@ public class ServerNetworkManager : MonoBehaviour
             IPEndPoint clientEndPoint = (IPEndPoint)data.Client.Client.RemoteEndPoint;
 
             Debug.LogError("Unexpectedly lost client : " + clientEndPoint.Address + ":" + clientEndPoint.Port);
-            SaveablePrefabManager.DeletePrefab(players[data.ClientId]);
-            players.Remove(data.ClientId);
+            Debug.Log("Attempting to remove client");
+
             data.Client.Close();
         }
         catch (Exception e) {
-            Debug.LogError("Error when trying to do the tcp stuff " + e.Message);
+            Debug.LogError($"Error when trying to do the tcp stuff {e.Message}\n{e.StackTrace}");
         }
     }
 
@@ -211,32 +184,18 @@ public class ServerNetworkManager : MonoBehaviour
 
             foreach (var client in tcpClients.Values) {
                 IPEndPoint tcpEndPoint = (IPEndPoint)client.Client.Client.RemoteEndPoint;
-                if (tcpEndPoint.Address.Equals(udpEndPoint.Address)) {
+
+                if (tcpEndPoint.Address.Equals(udpEndPoint.Address) && tcpEndPoint.Port.Equals(udpEndPoint.Port)) {
                     //Found matching client by IP adress. set udp endpoint
                     clientData = client;
                     client.EndPoint = udpEndPoint;
+                    
                     break;
                 }
             }
-
-            using (PacketWrapper packet = new PacketWrapper(recievedData)) {
-
-            byte[] packetBytes = packet.GetBytes();
-                string printString = "";
-                foreach (var byt in packetBytes) {
-                    printString += "{" + byt.ToString() + "},";
-                }
-
-                //TODO : make this less jank oml
-                //Make me print a pretty message to da screen
-                NetworkMainThreadStruct newCommand = new NetworkMainThreadStruct();
-                newCommand.networkOpCode = NetworkOpCodeEnum.UPDATE_PREFAB;
-                newCommand.tcpOriginId = clientData.ClientId;
-                newCommand.idOfPrefab = packetBytes;
-
-                ExecuteOtherThreadRequestQueue.Enqueue(newCommand);
-            }
-
+            
+            ProcessThroughByteStream(recievedData, udpPacketFactory,
+                                new SetValuesInPacketParams(null, null, null, clientData.ClientId));
         }
         catch (ObjectDisposedException) {
             //Object gone ig
@@ -251,23 +210,22 @@ public class ServerNetworkManager : MonoBehaviour
         }
     }
 
-    static void SendToTcp(int client, byte[] bytesToAdd) {
-        using (PacketWrapper packet = new PacketWrapper()) {
-            packet.AddBytes(bytesToAdd);
-            byte[] data = packet.GetBytes();
-            tcpClients[client].Stream.Write(data, 0, data.Length);
-        }
+
+    public static void SendToTcp(NetworkStream tcpStream, byte[] bytesToSend) {
+        ByteArrayPrint.PrintByteArray(bytesToSend, "Bytes send to tcp stream : ");
+        tcpStream.Write(bytesToSend, 0, bytesToSend.Length);
+    }
+
+    //Dont like exposing this but oh well
+    public static void SendToTcp(int client, byte[] bytesToSend) {
+        SendToTcp(tcpClients[client].Stream, bytesToSend);
     }
 
 
-    static void SendToAllWithTcp(byte[] bytesToAdd) {
-        using (PacketWrapper packet = new PacketWrapper()) {
-            packet.AddBytes(bytesToAdd);
-            byte[] data = packet.GetBytes();
-            if (tcpClients != null) {
-                foreach (var client in tcpClients.Values) {
-                    client.Stream.Write(data, 0, data.Length);
-                }
+    public static void SendToAllWithTcp(byte[] bytesToSend) {
+        if (tcpClients != null) {
+            foreach (TcpClientData client in tcpClients.Values) {
+                SendToTcp(client.Stream, bytesToSend);
             }
         }
     }
@@ -281,12 +239,6 @@ public class ServerNetworkManager : MonoBehaviour
             foreach (var client in tcpClients.Values) {
                 if (client.EndPoint != null) {
                     udpListener.BeginSend(data, data.Length, client.EndPoint, null, null);
-
-                    uint objectUIntIdToUpdate = (uint)ConvertToByteArray.ConvertBytesToValue(typeof(uint), data, out int skipAmount);
-
-                    Vector3 prefabPosition = (Vector3)ConvertToByteArray.ConvertBytesToValue(typeof(Vector3), data.Skip(skipAmount).ToArray(), out int bytesUsed);
-                    Vector3 eulerRotation = (Vector3)ConvertToByteArray.ConvertBytesToValue(typeof(Vector3), data.Skip(skipAmount + bytesUsed).ToArray(), out int rotBytesUsed);
-
                 }
             }
         }
@@ -298,11 +250,6 @@ public class ServerNetworkManager : MonoBehaviour
                 Debug.Log("Removed client id : " + clientId);
             }
         }
-    }
-
-    private void Awake() {
-        currentSaveManager = FindAnyObjectByType<SaveObjectsManager>();
-        ExecuteOtherThreadRequestQueue = new ConcurrentQueue<NetworkMainThreadStruct>();
     }
 
     private void OnEnable() {
@@ -319,14 +266,24 @@ public class ServerNetworkManager : MonoBehaviour
         }
     }
 
-    void Start()
+    void Awake()
     {
         if (instance == null && DataService.IsMultiplayer && DataService.IsLocalSave) {
+            currentSaveManager = FindAnyObjectByType<SaveObjectsManager>();
             instance = this;
             tcpClients = new Dictionary<int, TcpClientData>();
-            players = new Dictionary<int, GameObject>();
-            ExecuteOtherThreadRequestQueue = new ConcurrentQueue<NetworkMainThreadStruct>();
+            clientIdToPlayerMovement = new Dictionary<int, PlayerNetworkDataToMovement>();
+            players = new Dictionary<Guid, GameObject>();
+            ExecuteOtherThreadRequestQueue = new ConcurrentQueue<BaseNetworkSendPacket>();
             clientsLock = new object();
+
+            BaseNetworkSendPacket[] udpPacketTypes = { new PlayerMovementPacket() };
+
+            udpPacketFactory = new NetworkSenderFactory(udpPacketTypes);
+
+            BaseNetworkSendPacket[] tcpPacketTypes = { new PlayerAddPacket() };
+
+            tcpPacketFactory = new NetworkSenderFactory(tcpPacketTypes);
 
             StartServer(DataService.PortOfServerWeAreHosting);
         }
@@ -335,64 +292,27 @@ public class ServerNetworkManager : MonoBehaviour
         }
     }
 
-    static byte[] addTcpBasic(GameObject prefabToAdd) {
-        PrefabSaveInfo saveInfo = prefabToAdd.GetComponent<PrefabSaveInfo>();
-        byte[] networkIdType = new byte[1] { (byte)NetworkOpCodeEnum.ADD_PREFAB };
-        byte[] networkBytes = ConvertToByteArray.ConvertValueToBytes(saveInfo.NetworkId);
-        byte[] posBytes = ConvertToByteArray.ConvertValueToBytes(prefabToAdd.transform.position);
-        byte[] rotBytes = ConvertToByteArray.ConvertValueToBytes(prefabToAdd.transform.rotation.eulerAngles);
-        return networkIdType.Concat(networkBytes).Concat(posBytes).Concat(rotBytes).Concat(saveInfo.PrefabId).ToArray();
+    static AddNetworkGameObject addTcpBasic(GameObject prefabToAdd) {
+        PrefabSaveInfo curSaveInfo = prefabToAdd.GetComponent<PrefabSaveInfo>();
+        Debug.Log($"CurSaveInfo {curSaveInfo}\nCurSaveInfo.NetworkID {curSaveInfo?.NetworkId}\nPrefab to add {prefabToAdd}\ncurrentSaveManager {currentSaveManager}");
+        AddNetworkGameObject addNewGO = new AddNetworkGameObject(currentSaveManager,curSaveInfo.NetworkId, prefabToAdd);
+        return addNewGO;
     }
 
     void addTcpObject(GameObject prefabToAdd) {
-        SendToAllWithTcp(addTcpBasic(prefabToAdd));
+        SendToAllWithTcp(addTcpBasic(prefabToAdd).GetPacketBytes());
     }
 
     void removeTcpObject(GameObject prefabToRemove) {
         PrefabSaveInfo saveInfo = prefabToRemove.GetComponent<PrefabSaveInfo>();
-        byte[] networkIdType = new byte[1] { (byte)NetworkOpCodeEnum.REMOVE_PREFAB };
-        byte[] networkBytes = ConvertToByteArray.ConvertValueToBytes(saveInfo.NetworkId);
-        SendToAllWithTcp(networkIdType.Concat(networkBytes).ToArray());
+        SendToAllWithTcp(new RemoveNetworkGameObject(saveInfo.NetworkId).GetPacketBytes());
     }
 
     void DispatchCommandsOnMainThread() {
         while (ExecuteOtherThreadRequestQueue.Count > 0) {
-            bool isNotBlocked = ExecuteOtherThreadRequestQueue.TryDequeue(out NetworkMainThreadStruct newCommand);
+            bool isNotBlocked = ExecuteOtherThreadRequestQueue.TryDequeue(out BaseNetworkSendPacket newCommand);
             if (isNotBlocked) {
-                switch (newCommand.networkOpCode) {
-
-                    //Means add a new local player not from a save tho
-                    case NetworkOpCodeEnum.ADD_LOCAL_PLAYER:
-                        GameObject newPlayer = SaveablePrefabManager.CreatePrefab("ServerPlayer", newCommand.prefabPosition, Quaternion.Euler(newCommand.prefabRotation), null, true);
-                        players.Add(newCommand.tcpOriginId, newPlayer);
-                        PlayerGUIDInfo playerInfo = newPlayer.GetComponent<PlayerGUIDInfo>();
-                        playerInfo.guid = new Guid(newCommand.idOfPrefab);
-
-                        foreach (var clientPair in tcpClients) {
-                            if (clientPair.Key == newCommand.tcpOriginId) {
-                                byte[] bytesToSendToTellLocalClient = addTcpBasic(newPlayer);
-                                bytesToSendToTellLocalClient[0] = (byte)NetworkOpCodeEnum.ADD_LOCAL_PLAYER;
-                                SendToTcp(clientPair.Key, bytesToSendToTellLocalClient);
-                            }
-                            else {
-                                byte[] bytesToSendToTellLocalClient = addTcpBasic(newPlayer);
-                                SendToTcp(clientPair.Key, bytesToSendToTellLocalClient);
-                            }
-                        }
-                        break;
-                    case NetworkOpCodeEnum.ADD_PREFAB:
-                        //Cant use add tcp basic because there is no game object here just data
-                        byte[] networkIdType = new byte[1] { (byte)NetworkOpCodeEnum.ADD_PREFAB };
-                        byte[] networkBytes = ConvertToByteArray.ConvertValueToBytes(newCommand.networkId);
-                        byte[] posBytes = ConvertToByteArray.ConvertValueToBytes(newCommand.prefabPosition);
-                        byte[] rotBytes = ConvertToByteArray.ConvertValueToBytes(newCommand.prefabRotation);
-                        byte[] sendBytes = networkIdType.Concat(networkBytes).Concat(posBytes).Concat(rotBytes).Concat(newCommand.idOfPrefab).ToArray();
-                        SendToTcp(newCommand.tcpOriginId, sendBytes);
-                        break;
-                    case NetworkOpCodeEnum.UPDATE_PREFAB:
-                        players[newCommand.tcpOriginId].GetComponent<PlayerNetworkDataToMovement>().SetFromNetworkBytes(newCommand.idOfPrefab);
-                        break;
-                }
+                newCommand.ExecuteSentBytes();
             }
         }
     }
@@ -406,15 +326,13 @@ public class ServerNetworkManager : MonoBehaviour
             }
             else if (Input.GetKeyDown(KeyCode.Y)) {
                 Debug.Log("Summoning Scrombolo Bombolo");
-                SaveablePrefabManager.CreatePrefab("Scrombolo_Bombolo", Vector3.zero, Quaternion.identity);
+                SaveablePrefabManager.CreatePrefab("Scrombolo_Bombolo", Vector3.zero, 0f);
             }
             else if (Input.GetKeyDown(KeyCode.U)) {
             }
 
             foreach (KeyValuePair<uint, GameObject> item in SaveablePrefabManager.NetworkIdsPrefabs) {
-                List<byte> serializedData = currentSaveManager.PrefabGetByteArray(item.Value, false);
-                byte[] uintByte = ConvertToByteArray.ConvertValueToBytes(item.Key);
-                SendToAllWithUdp(uintByte.Concat(serializedData).ToArray());
+                SendToAllWithUdp(new UpdateNetworkGameObject(currentSaveManager, item.Key, item.Value).GetPacketBytes());
             }
 
             DispatchCommandsOnMainThread();
