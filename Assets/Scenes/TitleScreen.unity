@@ -285,7 +285,8 @@ MonoBehaviour:
   actionMapName: Player
   move: Move
   sprint: Sprint
-  attack: Attack
+  attackLeft: AttackLeft
+  attackRight: AttackRight
   place: Place
   previous: Previous
   next: Next

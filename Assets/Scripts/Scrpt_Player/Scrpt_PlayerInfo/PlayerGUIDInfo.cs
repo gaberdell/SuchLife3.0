@@ -1,6 +1,7 @@
 using System;
-using UnityEngine;
+using System.Reflection;
 using TMPro;
+using UnityEngine;
 
 [SaveableComponent("Player GUID Info")]
 public class PlayerGUIDInfo : MonoBehaviour
@@ -27,6 +28,8 @@ public class PlayerGUIDInfo : MonoBehaviour
         }
 
 #if UNITY_STANDALONE
+        //TODO : Set up  something for name tag Resources.LoadAll<GameObject>(RESOURCE_LOCATION);
+
         userNameUI = Instantiate(textToCopy, transform.position + textOffset, Quaternion.identity, transform.parent);
         userNameUI.text = PlayerUsername;
 #endif

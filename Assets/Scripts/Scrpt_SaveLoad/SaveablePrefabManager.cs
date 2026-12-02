@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.ConstrainedExecution;
 using UnityEngine;
 
 //https://stackoverflow.com/questions/4854207/get-a-specific-bit-from-byte
@@ -172,6 +173,7 @@ public class SaveablePrefabManager : MonoBehaviour {
 
     public static GameObject CreatePrefab(byte[] prefabId, Vector3 position, float rotationZ, uint? id = null, bool isQuiet = false)
     {
+        ByteArrayPrint.PrintByteArray(prefabId, "Attempting to grab : ");
         return CreatePrefab(ByteToPrefabKey[prefabId], position, rotationZ, id, isQuiet);
     }
 
@@ -214,6 +216,7 @@ public class SaveablePrefabManager : MonoBehaviour {
         {
             GameObject cur = ALL_PREFABS[count];
             ByteToPrefabKey.Add(new byte[1] { (byte)(count+1) }, cur);
+            Debug.Log($"Adding number {count} : with name {cur}");
             StringToPrefabKey.Add(cur.name, cur);
             if (cur.name == "Player") { PlayerPrefabID = (byte)(count+1); }
             Debug.Log(cur.name);
