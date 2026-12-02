@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4660881ff4675de4aac68352e42ce8ad, type: 3}
+  m_Name: Spear
+  m_EditorClassIdentifier: ItemAssem::Weapon
+  itemName: Spear
+  useFlag: 4
+  icon: {fileID: 183419575316655534, guid: 4546326af61e60d4d848d59172e83fdd, type: 3}
+  heldInHand: {fileID: 6108012597462862368, guid: be8ab55728d030548a4f83d00df2fb58, type: 3}
+  tileThisPlaces: {fileID: 0}
+  maxStack: 99
+  information: []
+  DamageMult: 1.3
+  AnimationType: 2

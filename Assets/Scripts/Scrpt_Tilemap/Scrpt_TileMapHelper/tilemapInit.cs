@@ -6,6 +6,18 @@ public class tilemapInit : MonoBehaviour
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
+        try
+        {
+            if (DataService.LoadTilemapData().Length > 0)
+            {
+                Debug.Log("Save detected! Loading tilemap...");
+                TilemapSaveLoad.LoadGrid(DataService.LoadTilemapData());
+            }
+        } catch
+        {
+            //unable to load tilemap from save data... 
+        }
+
         Tilemap groundTilemap = GameObject.Find("GroundTilemap").GetComponent<Tilemap>();
         Tilemap wallTilemap = GameObject.Find("PlaceableTileMap").GetComponent<Tilemap>();
         //when tilemap is initialized, load all of it into the chunk manager; allows player to interact with the hardcoded tilemap
@@ -15,6 +27,7 @@ public class tilemapInit : MonoBehaviour
             {
                 for (int z = groundTilemap.cellBounds.min.z; z < groundTilemap.cellBounds.max.z; z++)
                 {
+                    
                     Vector3Int pos = new Vector3Int(x, y, z);
                     TileBase t = groundTilemap.GetTile(pos);
                     ChunkManager.SetTile(pos, t, false);

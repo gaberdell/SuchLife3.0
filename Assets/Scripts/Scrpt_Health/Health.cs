@@ -1,6 +1,7 @@
 ﻿// Health.cs
 using System.Collections;
 using System.Collections.Generic;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -10,7 +11,7 @@ public class Health : MonoBehaviour
     public int maxHealth = 100;
     public int currentHealth;
 
-    public bool showHealthText = false;
+    private bool showHealthText = false;
     private TextMesh healthTextMesh;
 
     public UnityEvent onDeath;
@@ -53,8 +54,15 @@ public class Health : MonoBehaviour
 
     public void TakeDamage(int amount, bool applyKnockback = true, GameObject attacker = null)
     {
-        Debug.Log($"Health.TakeDamage called on {gameObject.name} with amount: {amount}, applyKnockback: {applyKnockback}, attacker: {attacker?.name}");
+        //Debug.Log($"Health.TakeDamage called on {gameObject.name} with amount: {amount}, applyKnockback: {applyKnockback}, attacker: {attacker?.name}");
         if (!canBeHurt) return; //dont take damage while iframes are up
+        //trigger player hurt event TEMP IMPLEMENTATION
+        if(gameObject.name == "Player(Clone)")
+        {
+            EventManager.SetPlayerHurt(gameObject);
+        }
+        
+
         currentHealth -= amount;
         currentHealth = Mathf.Max(currentHealth, 0);
 
@@ -72,7 +80,7 @@ public class Health : MonoBehaviour
             if (rb != null)
             {
                 Vector3 knockbackDir = Vector3.zero; // TODO: set a proper direction
-                rb.AddForce(knockbackDir * 3f, ForceMode2D.Impulse);
+                rb.AddForce(knockbackDir * 1f, ForceMode2D.Impulse);
             }
         }
 
@@ -97,7 +105,6 @@ public class Health : MonoBehaviour
 
     private void Die()
     {
-        Debug.Log($"Health.Die() called on {gameObject.name}");
         onDeath?.Invoke();
 
         // Destroy with delay instead of instantly
