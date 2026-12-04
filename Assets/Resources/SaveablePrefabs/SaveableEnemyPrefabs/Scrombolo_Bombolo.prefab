@@ -2605,7 +2605,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   maxHealth: 1000
   currentHealth: 1000
-  showHealthText: 1
   onDeath:
     m_PersistentCalls:
       m_Calls: []

@@ -272,6 +272,11 @@ public class PlayerAttack : MonoBehaviour
             {
                 return;
             }
+
+            if (enemy.isTrigger)
+            {
+                return;
+            }
  
             if (enemy.TryGetComponent<Health>(out var health))
             {
