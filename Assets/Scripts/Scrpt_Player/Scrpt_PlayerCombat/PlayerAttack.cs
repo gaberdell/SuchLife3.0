@@ -4,6 +4,9 @@ using System.Collections;
  
 public class PlayerAttack : MonoBehaviour
 {
+    [Header("Input")]
+    [SerializeField] AbstractPlayerAttackGetter ipnut;
+
     [Header("Attack Settings")]
     [SerializeField] private float attackRange = 0.5f;
     [SerializeField] private int attackDamage = 20;
@@ -50,6 +53,11 @@ public class PlayerAttack : MonoBehaviour
     private readonly float[] lastAttackTime = new float[2];
     private float additiveDamageBoost = 0f;
  
+    void Start()
+    {
+        // input = input ? input : GetComponent<AbstractPlayerAttackGetter>();
+    }
+
     private void Update()
     {
         if (InputHandler.Instance == null)
