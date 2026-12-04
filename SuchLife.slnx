@@ -1,12 +1,15 @@
-﻿<Solution>
+<Solution>
   <Project Path="UIAnimationsAssm.csproj" />
+  <Project Path="pathfindingAssem.csproj" />
   <Project Path="PauseMenuAssem.csproj" />
+  <Project Path="PrintHelperAssem.csproj" />
   <Project Path="SaveLoadAssem.csproj" />
   <Project Path="SettingsMenuAssem.csproj" />
   <Project Path="LeanTweenAssem.csproj" />
   <Project Path="PlayerMiscAssem.csproj" />
   <Project Path="DungeonsAssem.csproj" />
   <Project Path="NetworkingAssem.csproj" />
+  <Project Path="entitiesAssem.csproj" />
   <Project Path="EntityBaseAssem.csproj" />
   <Project Path="Assembly-CSharp.csproj" />
   <Project Path="TitleScreenAssem.csproj" />
@@ -29,6 +32,7 @@
   <Project Path="WorldCreatorAssem.csproj" />
   <Project Path="MathHelperFunctAssem.csproj" />
   <Project Path="PlayerAnimAssem.csproj" />
+  <Project Path="EnumAssembly.csproj" />
   <Project Path="EventAssem.csproj" />
   <Project Path="SimSetterAssem.csproj" />
   <Project Path="PlayerCamAssem.csproj" />

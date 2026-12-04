@@ -5,7 +5,8 @@ using System.Linq;
 
 /// <summary>
 /// A class with static methods <c>InventoryIntoByteArr</c> and <c>ByteArrIntoInventory</c>,
-/// which allow conversion of a player's Inventory field into a byte array in a special format. 
+/// which allow conversion of a player's Inventory (type <c>List<InventorySlot></c>) field
+/// into and from a byte array in the format specified in <remarks>. 
 /// </summary>
 /// <remarks>
 /// 
@@ -71,7 +72,8 @@ using System.Linq;
 ///
 /// ----------------------------------- </INVENTORY> ----------------------------------
 /// </remarks>
-public class InventorySaveLoad {
+public class InventorySaveLoad 
+{
     /// <summary>
     /// Method <c>InventoryIntoByteArr</c> takes a <c>List<InventorySlot></c>
     /// which represents a player's Inventory and turns it into a byte array.
@@ -80,20 +82,24 @@ public class InventorySaveLoad {
     /// <returns>A byte array representing <paramref name="inventory"/>/returns>
     public static byte[] InventoryIntoByteArr(List<InventorySlot> inventory)
     {
+        // Getting items from Resouces and initializing a List of them
         List<byte> retval = new () {0};
         Item[] allItems = Resources.LoadAll<Item>("Items");
         Dictionary<string,byte> itemDict = new();
         byte index = 0;
 
+        // Create the Dictionary of Item names to bytes
         retval.Add((byte) allItems.Length);
         foreach (Item i in allItems)
         {
             itemDict.Add(i.itemName,index++);
+            // Add every row of the Dictionary to the return byte array
             retval.Add((byte) i.itemName.Length);
             retval.AddRange(Encoding.ASCII.GetBytes(i.itemName));
         }
         retval.Add(0);
 
+        // Add the actual Inventory information to the byte array
         retval.Add((byte) inventory.Count);
         foreach (InventorySlot slot in inventory)
         {
@@ -120,10 +126,12 @@ public class InventorySaveLoad {
     /// </returns>
     public static List<InventorySlot> ByteArrIntoInventory(byte[] arr)
     {
+        // Load Items and create corresponding string Dictionary
         Item[] allItems = Resources.LoadAll<Item>("Items");
         Dictionary<string,Item> itemDict = allItems.ToDictionary(x => x.name, x => x);
+        
+        // Load data into List<string> ("dictionary" of number to Item name)
         List<string> itemStrs = new();
-
         int index = 0;
         if (arr[index++] != 0) { return null; }
         for (int i = arr[index++]; i > 0; --i)
@@ -133,6 +141,7 @@ public class InventorySaveLoad {
         }
         if (arr[index++] != 0) { return null; }
 
+        // Load data into return List<InventorySlot>
         List<InventorySlot> retval = new();
         for (int i = arr[index++]; i > 0; --i)
         {

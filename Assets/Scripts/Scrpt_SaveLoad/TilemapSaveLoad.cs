@@ -6,76 +6,79 @@ using UnityEngine.Tilemaps;
 using System.Text;
 using System.Buffers.Binary;
 
-/**
-
-Format
-______
-
-
-             1 byte 
-          +-----------+
-          |     0     |
-          +-----------+
-
-
---------------------- <TILE NAME DICTIONARY> ---------------------
-
-                     1 byte
-          +---------------------------+
-          |  Dictionary Length < 255  |
-          +---------------------------+
-
-                1 byte              string       
-          +-----------------+---------------------+
-          |   Name Length   |   Tile Name ASCII   |
-          +-----------------+---------------------+
-          |   Name Length   |   Tile Name ASCII   |
-          +-----------------+---------------------+
-          |   Name Length   |   Tile Name ASCII   |
-          +---------------- ...
-
---------------------- </TILE NAME DICTIONARY> --------------------
-
-
-             1 byte
-          +-----------+
-          |     0     |
-          +-----------+
-
-
------------------------------------ <TILEMAP> -----------------------------------
-
-                1 byte               string                 4 bytes
-          +-----------------+----------------------+-----------------------+
-          |   Name Length   |  Tilemap Name ASCII  |  Tilemap Byte Length  |
-          +-----------------+----------------------+-----------------------+
-
-                       1 byte                 4 bytes          4 bytes
-          +------------------------------+----------------+----------------+
-          |  Tile Name Dictionary Index  |   Tile X Pos   |   Tile Y Pos   |
-          +------------------------------+----------------+----------------+
-          |  Tile Name Dictionary Index  |   Tile X Pos   |   Tile Y Pos   |
-          +------------------------------+----------------+----------------+
-          |  Tile Name Dictionary Index  |   Tile X Pos   |   Tile Y Pos   |
-          +----------------------------- ...
-
-             1 byte
-          +-----------+
-          |    255    |
-          +-----------+
-
------------------------------------ </TILEMAP> ----------------------------------
-
-                      REPEAT <TILEMAP> FOR EACH SAVED TILEMAP
-
-
-*/
-
-public class TilemapSaveLoad
+/// <summary>
+/// A class with static methods <c>SaveGrid</c> and <c>LoadGrid</c>, which allow conversion 
+/// of the currently active Tilemaps into and from a byte array in the format specified in <remarks>. 
+/// </summary>
+/// <remarks>
+/// 
+/// Format
+/// ______
+///
+///              1 byte 
+///           +-----------+
+///           |     0     |
+///           +-----------+
+///
+///
+/// --------------------- <TILE NAME DICTIONARY> ---------------------
+///
+///                      1 byte
+///           +---------------------------+
+///           |  Dictionary Length < 255  |
+///           +---------------------------+
+///
+///                 1 byte              string       
+///           +-----------------+---------------------+
+///           |   Name Length   |   Tile Name ASCII   |
+///           +-----------------+---------------------+
+///           |   Name Length   |   Tile Name ASCII   |
+///           +-----------------+---------------------+
+///           |   Name Length   |   Tile Name ASCII   |
+///           +---------------- ...
+///
+/// --------------------- </TILE NAME DICTIONARY> --------------------
+///
+///
+///              1 byte
+///           +-----------+
+///           |     0     |
+///           +-----------+
+///
+///
+/// ----------------------------------- <TILEMAP> -----------------------------------
+///
+///                 1 byte               string                 4 bytes
+///           +-----------------+----------------------+-----------------------+
+///           |   Name Length   |  Tilemap Name ASCII  |  Tilemap Byte Length  |
+///           +-----------------+----------------------+-----------------------+
+///
+///                        1 byte                 4 bytes          4 bytes
+///           +------------------------------+----------------+----------------+
+///           |  Tile Name Dictionary Index  |   Tile X Pos   |   Tile Y Pos   |
+///           +------------------------------+----------------+----------------+
+///           |  Tile Name Dictionary Index  |   Tile X Pos   |   Tile Y Pos   |
+///           +------------------------------+----------------+----------------+
+///           |  Tile Name Dictionary Index  |   Tile X Pos   |   Tile Y Pos   |
+///           +----------------------------- ...
+///
+///              1 byte
+///           +-----------+
+///           |    255    |
+///           +-----------+
+///
+/// ----------------------------------- </TILEMAP> ----------------------------------
+///
+///                       REPEAT <TILEMAP> FOR EACH SAVED TILEMAP
+public class TilemapSaveLoad 
 {
-  // Converts data in the back/foreground tilemaps into byte array
-  public static byte[] SaveGrid() {
-
+  /// <summary>
+  /// Method <c>SaveGrid</c> looks at all currently active Tilemaps in the Scene
+  /// and compresses their data into a byte array in the format specified in <remarks>.
+  /// </summary>
+  /// <returns>A byte array representing every Tilemap in the current Scene</returns>
+  public static byte[] SaveGrid() 
+  {
     // Getting game objects and initializing List of Tilemaps
     GameObject[] allobjs = UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects();
     List<Tilemap> tilemaps = new();
@@ -149,7 +152,12 @@ public class TilemapSaveLoad
     return retval.ToArray();
   }
 
-  // Loads tilemap from byte array
+  /// <summary>
+  /// Method <c>LoadGrid</c> takes a <c>byte[]</c> containing some number of Tilemaps
+  /// stored in the format specified in <remarks>, and loads that data into any 
+  /// currently active Tilemaps in the current scene with the same name. 
+  /// </summary>
+  /// <param name="gridData">The byte array containing all stored Tilemaps</param>
   public static void LoadGrid(byte[] gridData) {
     // Check parameter is good
     if (gridData.Length == 0) { return;}
