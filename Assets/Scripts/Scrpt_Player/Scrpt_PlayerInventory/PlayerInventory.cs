@@ -2,8 +2,9 @@ using UnityEngine;
 using System.Collections.Generic;
 using UnityEngine.UI;
 using TMPro;
- 
- 
+using NUnit.Framework;
+
+
 public class PlayerInventory : MonoBehaviour
 {
  
@@ -155,92 +156,10 @@ public class PlayerInventory : MonoBehaviour
         if (!isConnectedWithUI) {
             return;
         }
-
-        // scroll code; will  need to be adopted to the double-hand implementation
-        // for (int i = 0; i < hotbarSize+1; i++)
-        // {
-   
-            
-        //     if (InputHandler.Instance.IsInventoryKey[i]) // Check if a number key is pressed
-        //     {
-
-                //if(selectedItem != -1){ //if selectedItem has changed before, we need to turn that selection off.
-                //    //hotbar[selectedItem].GetComponent<Image>().color = new Color32(255,255,225,100);
-                //    hotbar[selectedItem].GetComponent<Image>().sprite = hotbarBoxDefault;
-
-                
-                //    //i-1 to account for 0 being 10.
-                //    selectedItem = i - 1;
-                //    playerInfo.HeldItem = inventory[selectedItem].item;
-                //    playerInfo.heldItemIndex = selectedItem;
-                //    //if selecting a blank slot
-                //    if (inventory[selectedItem].isEmpty)
-                //    {
-                //        InputHandler.setSelectedContext(0); //0 = None
-                //    }
-                //    else
-                //    {
-                //        InputHandler.setSelectedContext(inventory[selectedItem].item.useFlag);
-                //    }
-                //    //set box sprite
-                //    hotbar[selectedItem].GetComponent<Image>().sprite = hotbarBoxSelected;
-                //    //hotbar[i - 1].GetComponent<Image>().color = new Color32(50, 255, 225, 100);
-
-                //}
-             
-
-
-        //     }
-        // }
-
-        // if (InputHandler.Instance.GetMouseScroll().y != 0f && Time.time >= nextScrollTime) // Check if Mouse is scrolled and has been late enough
-        //     {
-        //         if(selectedItem != -1){ //if selectedItem has changed before, we need to turn that selection off.
-        //             hotbar[selectedItem].GetComponent<Image>().color = new Color32(255,255,225,100);
-
-        //         }
-        //         if(InputHandler.Instance.GetMouseScroll().y > 0f)
-        //         {
-        //             // Handdles if would go over upper bounds
-        //             if (selectedItem+1 > hotbarSize-1)
-        //             {
-        //                 selectedItem = 0;
-        //             }
-        //             else
-        //             {
-        //                 selectedItem++;
-        //             }
-        //         }
-        //         else if (InputHandler.Instance.GetMouseScroll().y < 0f)
-        //         {
-        //             // Handles if would go out of lower bounds
-        //             if (selectedItem-1 < 0)
-        //             {
-        //                 selectedItem = hotbarSize-1;
-        //             }
-        //             else
-        //             {
-        //                 selectedItem--;
-        //             }
-        //         }
-        //         nextScrollTime = Time.time + scrollCoolDown;
-        //         playerInfo.HeldItem = inventory[selectedItem].item;
-        //         playerInfo.heldItemIndex = selectedItem;
-        //         //if selecting a blank slot
-        //         if (inventory[selectedItem].isEmpty)
-        //         {
-        //             InputHandler.setSelectedContext(0); //0 = None
-        //         }
-        //         else
-        //         {
-        //             InputHandler.setSelectedContext(inventory[selectedItem].item.useFlag);
-        //         }
-        //         hotbar[selectedItem].GetComponent<Image>().color = new Color32(50, 255, 225, 100);
-        //     }
-
-
  
+        // Says to check if either keys or mouse scroll is used to change the selected hotbar slot
         HandleHotbarKeys();
+        HandleMouseScrolling();
  
         //keep what each hand is holding in sync with the inventory (covers equipping, picking up
         //into a selected slot, and a held stack running out)
@@ -291,6 +210,39 @@ public class PlayerInventory : MonoBehaviour
             }
  
             hotKeyWasDown[key] = isDown;
+        }
+    }
+
+    private void HandleMouseScrolling()
+    {
+        bool isShiftDown = InputHandler.Instance.IsShiftHeld;
+
+        if (InputHandler.Instance.GetMouseScroll().y != 0f && Time.time >= nextScrollTime)
+        {
+            if(InputHandler.Instance.GetMouseScroll().y > 0f)
+            {
+                if (isShiftDown)
+                {
+                    SelectSlot(Hand.Right, (GetSelectedSlot(Hand.Right) + 1 + hotbarSize) % hotbarSize);
+                }
+                else
+                {
+                    SelectSlot(Hand.Left, (GetSelectedSlot(Hand.Left) + 1 + hotbarSize) % hotbarSize);
+                }
+            }
+            else if (InputHandler.Instance.GetMouseScroll().y < 0f)
+            {
+                if (isShiftDown)
+                {
+                    SelectSlot(Hand.Right, (GetSelectedSlot(Hand.Right) - 1 + hotbarSize) % hotbarSize);
+                }
+                else
+                {
+                    SelectSlot(Hand.Left, (GetSelectedSlot(Hand.Left) - 1 + hotbarSize) % hotbarSize);
+                }
+            }
+
+            nextScrollTime = Time.time + scrollCoolDown;
         }
     }
  

@@ -101,11 +101,10 @@ public class PlayerInfo : MonoBehaviour
             {
                 heldRenderers[h].sprite = newItem.heldInHand;
             }
-            else if (newItem != null)
+            else 
             {
-                heldRenderers[h].sprite = newItem.icon;
+                heldRenderers[h].sprite = newItem != null ? newItem.icon : null;
             }
-            //heldRenderers[h].sprite = newItem != null ? newItem.icon : null;
         }
     }
  
