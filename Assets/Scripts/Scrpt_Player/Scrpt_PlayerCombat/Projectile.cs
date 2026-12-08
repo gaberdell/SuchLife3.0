@@ -12,48 +12,57 @@ public class Projectile : MonoBehaviour
     public GameObject destroyEffectEnemy;
     public GameObject destroyEffectWall;
 
+    private ContactFilter2D solidFilter;
+    private readonly RaycastHit2D[] hitResults = new RaycastHit2D[1];
 
     private void Start()
     {
+        //only hit non-trigger colliders on the solid layers
+        solidFilter = new ContactFilter2D();
+        solidFilter.SetLayerMask(whatIsSolid);
+        solidFilter.useTriggers = false;
+
         //if we want a lifetime on arrows
-        Invoke("DestroyProjectileDueToLifetime", lifeTime);
+        Invoke(nameof(DestroyProjectileDueToLifetime), lifeTime);
     }
 
-    // Update is called once per frame
     private void Update()
     {
+        int hitCount = Physics2D.Raycast(transform.position, transform.up, solidFilter, hitResults, distance);
 
-        RaycastHit2D hitInfo = Physics2D.Raycast(transform.position, transform.up, distance, whatIsSolid);
-        if (hitInfo.collider != null)
+        if (hitCount > 0)
         {
-            bool hitWall = true;
-            bool hitEnemy = false;
-            if (hitInfo.collider.CompareTag("Enemy"))
+            Collider2D hitCollider = hitResults[0].collider;
+
+            if (hitCollider.CompareTag("Enemy"))
             {
-                // if (hitInfo.colloder.isTrigger)
-                // {
-                //     return;
-                // }
-                Debug.Log("ENEMY MUST TAKE DAMAGE !");
-                hitInfo.collider.GetComponent<Health>().TakeDamage(damage);
-                
-                hitWall = false;
-                hitEnemy = true;
+                if (hitCollider.TryGetComponent<Health>(out var health))
+                {
+                    health.TakeDamage(damage);
+                }
+
+                DestroyProjectile(true, false);
             }
-            DestroyProjectile(hitEnemy, hitWall);
+            else
+            {
+                DestroyProjectile(false, true);
+            }
+
+            return; //projectile is destroyed, don't move it this frame
         }
+
         transform.Translate(Vector2.up * speed * Time.deltaTime);
     }
 
     void DestroyProjectile(bool hitEnemy = false, bool hitWall = false)
     {
-        if(hitEnemy)
+        if (hitEnemy)
         {
             Debug.Log("Destroying projectile; Hit Enemy");
             GameObject destroyEffectInScene = Instantiate(destroyEffectEnemy, transform.position, Quaternion.identity);
             destroyEffectInScene.GetComponent<ParticleSystem>().Play();
         }
-        else if(hitWall)
+        else if (hitWall)
         {
             Debug.Log("Destroying projectile; Hit Wall");
             GameObject destroyEffectInScene = Instantiate(destroyEffectWall, transform.position, Quaternion.identity);
