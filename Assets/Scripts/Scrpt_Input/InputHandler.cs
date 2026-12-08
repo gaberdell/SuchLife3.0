@@ -144,7 +144,7 @@ public class InputHandler : MonoBehaviour
         escapeAction = GetInputAction(escape);
         inventoryOpenAction = GetInputAction(inventoryOpen);
         craftingAction = GetInputAction(crafting);
- 
+
         for (int i = 0; i < inventoryAction.Length; i++) {
             inventoryAction[i] = GetInputAction(inventoryHotKey + i.ToString());
         }
@@ -294,6 +294,11 @@ public class InputHandler : MonoBehaviour
         return Mouse.current.scroll.ReadValue();
     }
 
+    public bool ShiftPressed()
+    {
+        return Keyboard.current != null && Keyboard.current.shiftKey.isPressed;
+    }
+
     //Re register things if a PlayerInput was deleted
     private void regenerateActions(Scene current)
     {
@@ -312,5 +317,7 @@ public class InputHandler : MonoBehaviour
     {
         selectedContexts[(int)hand] = (SelectedContext) itemFlag;
     }
+
+
  
 }
