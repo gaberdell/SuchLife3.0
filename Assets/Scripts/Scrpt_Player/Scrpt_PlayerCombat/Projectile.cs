@@ -30,10 +30,10 @@ public class Projectile : MonoBehaviour
             bool hitEnemy = false;
             if (hitInfo.collider.CompareTag("Enemy"))
             {
-                if (hitInfo.colloder.isTrigger)
-                {
-                    return;
-                }
+                // if (hitInfo.colloder.isTrigger)
+                // {
+                //     return;
+                // }
                 Debug.Log("ENEMY MUST TAKE DAMAGE !");
                 hitInfo.collider.GetComponent<Health>().TakeDamage(damage);
                 
