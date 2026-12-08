@@ -66,6 +66,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 3096622124833139852, guid: 42d0bf5b64245614ba380ae0c79cb4f0, type: 3}
       insertIndex: -1
       addedObject: {fileID: 6882406432049681875}
+    - targetCorrespondingSourceObject: {fileID: 3096622124833139852, guid: 42d0bf5b64245614ba380ae0c79cb4f0, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 5318560980030059204}
   m_SourcePrefab: {fileID: 100100000, guid: 42d0bf5b64245614ba380ae0c79cb4f0, type: 3}
 --- !u!1 &6320921012545385094 stripped
 GameObject:
@@ -99,3 +102,15 @@ MonoBehaviour:
   PlayerUsername: 
   textToCopy: {fileID: 8967956732793786240, guid: 235e0cdadb206834c999bdd6959b8438, type: 3}
   textOffset: {x: 0, y: 1, z: 0}
+--- !u!114 &5318560980030059204
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6320921012545385094}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 471b35f1568853e46b375ffbce9ebc44, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PlayerMiscAssem::PlayerNetworkDataToAttack

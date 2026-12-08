@@ -210,6 +210,7 @@ GameObject:
   - component: {fileID: 2862809863402705604}
   - component: {fileID: 4823984029649075873}
   - component: {fileID: 6733543809800201765}
+  - component: {fileID: 8261385475376555977}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -2762,7 +2763,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   maxHealth: 1000
   currentHealth: 1000
-  showHealthText: 1
   onDeath:
     m_PersistentCalls:
       m_Calls: []
@@ -2781,6 +2781,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fd216bddb02969b459a2a1427798aae1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  input: {fileID: 0}
   attackRange: 0.5
   attackDamage: 20
   attackCooldown: 1
@@ -2877,6 +2878,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8d5c0423c1088ac4d8ffda2ebc4026d1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+--- !u!114 &8261385475376555977
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3096622124833139852}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74c0f47c9f1fee642a973bf089da3546, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PlayerMiscAssem::PlayerInputToAttack
 --- !u!1 &4152069555864584868
 GameObject:
   m_ObjectHideFlags: 0

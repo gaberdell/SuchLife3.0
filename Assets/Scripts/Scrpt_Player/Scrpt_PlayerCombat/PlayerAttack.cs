@@ -5,7 +5,7 @@ using System.Collections;
 public class PlayerAttack : MonoBehaviour
 {
     [Header("Input")]
-    [SerializeField] AbstractPlayerAttackGetter ipnut;
+    [SerializeField] AbstractPlayerAttackGetter input;
 
     [Header("Attack Settings")]
     [SerializeField] private float attackRange = 0.5f;
@@ -55,17 +55,17 @@ public class PlayerAttack : MonoBehaviour
  
     void Start()
     {
-        // input = input ? input : GetComponent<AbstractPlayerAttackGetter>();
+        input = input ? input : GetComponent<AbstractPlayerAttackGetter>();
     }
 
     private void Update()
     {
-        if (InputHandler.Instance == null)
+        if (input == null)
         {
-            Debug.LogError("InputHandler.Instance is null!");
+            Debug.LogError("PlayerAttack has no AbstractPlayerAttackGetter!");
             return;
         }
- 
+
         HandleHand(Hand.Left);
         HandleHand(Hand.Right);
     }
@@ -73,7 +73,7 @@ public class PlayerAttack : MonoBehaviour
     private void HandleHand(Hand hand)
     {
         int h = (int)hand;
-        InputHandler input = InputHandler.Instance;
+        // InputHandler input = InputHandler.Instance;
         InputHandler.SelectedContext context = InputHandler.GetSelectedContext(hand);
         Item held = SelfInfo.GetHeldItem(hand);
  
@@ -126,8 +126,8 @@ public class PlayerAttack : MonoBehaviour
     private void HandleCrossbow(Hand hand)
     {
         int h = (int)hand;
-        bool held = InputHandler.Instance.IsAttacking(hand);
-        bool pressed = InputHandler.Instance.WasAttackPressed(hand);
+        bool held = input.IsAttacking(hand);
+        bool pressed = input.WasAttackPressed(hand);
         SpriteRenderer sr = SelfInfo.GetHandRenderer(hand);
  
         if (pressed)
@@ -181,7 +181,7 @@ public class PlayerAttack : MonoBehaviour
         int h = (int)hand;
         lastAttackTime[h] = Time.time;
  
-        Vector2 dir = GetDirectionToMouse(transform.position);
+        Vector2 dir = GetAimDirection();
         float angle = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
  
         Vector2 spawnPosLeft = (Vector2)crossbowShotPointLeft.position + dir * shotSpawnDistance;
@@ -216,7 +216,7 @@ public class PlayerAttack : MonoBehaviour
         {
             return;
         }
-        aimDirection = GetDirectionToMouse(transform.position);
+        aimDirection = GetAimDirection();
         SelfInfo.SetAnimated(hand, true);
         lastAttackTime[(int)hand] = Time.time;
         animator.SetTrigger(trigger);
@@ -324,10 +324,9 @@ public class PlayerAttack : MonoBehaviour
         Gizmos.DrawWireSphere(transform.position, attackRange);
     }
  
-    private Vector2 GetDirectionToMouse(Vector2 from)
+    private Vector2 GetAimDirection()
     {
-        Vector2 mouseWorld = Camera.main.ScreenToWorldPoint(Input.mousePosition);
-        Vector2 dir = mouseWorld - from;
-        return dir.sqrMagnitude > 0.0001f ? dir.normalized : aimDirection;
+        Vector2 dir = input.AimDirection;
+        return dir.sqrMagnitude > 0.0001f ? dir : aimDirection;
     }
 }
